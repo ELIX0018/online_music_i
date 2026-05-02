@@ -4,6 +4,28 @@
       <h2>设置</h2>
       
       <div class="setting-section">
+        <h3>主题设置</h3>
+        <p class="description">选择应用主题模式，支持日间、夜间或自动按时间切换</p>
+        
+        <div class="theme-options">
+          <div 
+            v-for="option in themeOptions" 
+            :key="option.value"
+            class="theme-option"
+            :class="{ active: themeMode === option.value }"
+            @click="setTheme(option.value)"
+          >
+            <span class="theme-icon">{{ option.icon }}</span>
+            <span class="theme-label">{{ option.label }}</span>
+          </div>
+        </div>
+        
+        <p class="current-theme-info">
+          当前实际主题：<strong>{{ actualThemeLabel }}</strong>
+        </p>
+      </div>
+      
+      <div class="setting-section">
         <h3>API 地址配置</h3>
         <p class="description">配置音乐 API 地址，用于获取歌曲列表</p>
         
@@ -71,9 +93,30 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useAuthStore } from '../stores/auth'
+import { useThemeStore } from '../stores/theme'
 
 const authStore = useAuthStore()
+const themeStore = useThemeStore()
 const user = computed(() => authStore.user)
+
+const themeMode = computed(() => themeStore.themeMode)
+
+const themeOptions = [
+  { value: 'light', label: '日间模式', icon: '☀️' },
+  { value: 'dark', label: '夜间模式', icon: '🌙' },
+  { value: 'auto', label: '自动切换', icon: '🔄' }
+]
+
+const actualThemeLabel = computed(() => {
+  if (themeStore.themeMode === 'auto') {
+    return themeStore.isDark ? '夜间模式' : '日间模式'
+  }
+  return themeStore.isDark ? '夜间模式' : '日间模式'
+})
+
+const setTheme = (mode) => {
+  themeStore.setThemeMode(mode)
+}
 
 const apiUrl = ref(user.value?.api_url || '')
 const saving = ref(false)
@@ -131,7 +174,7 @@ const saveApiUrl = async () => {
 }
 
 .settings-container {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--bg-card);
   backdrop-filter: blur(20px);
   border-radius: 20px;
   padding: 40px;
@@ -140,26 +183,85 @@ const saveApiUrl = async () => {
 h2 {
   font-size: 28px;
   margin-bottom: 30px;
-  color: #fff;
+  color: var(--text-primary);
 }
 
 .setting-section {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--bg-card);
   border-radius: 15px;
   padding: 25px;
   margin-bottom: 20px;
+  border: 1px solid var(--border-color);
 }
 
 .setting-section h3 {
   font-size: 20px;
   margin-bottom: 15px;
-  color: #fff;
+  color: var(--text-primary);
 }
 
 .description {
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-muted);
   margin-bottom: 20px;
   font-size: 14px;
+}
+
+.theme-options {
+  display: flex;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+
+.theme-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 30px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 2px solid var(--border-color);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  min-width: 100px;
+}
+
+.theme-option:hover {
+  border-color: var(--accent-primary);
+  background: var(--bg-card-hover);
+}
+
+.theme-option.active {
+  border-color: var(--accent-primary);
+  background: var(--accent-light);
+  box-shadow: 0 0 0 3px rgba(233, 69, 96, 0.1);
+}
+
+.theme-icon {
+  font-size: 28px;
+}
+
+.theme-label {
+  font-size: 14px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.theme-option.active .theme-label {
+  color: var(--accent-primary);
+}
+
+.current-theme-info {
+  margin-top: 15px;
+  padding: 12px 16px;
+  background: var(--bg-card);
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.current-theme-info strong {
+  color: var(--accent-primary);
 }
 
 .form-group {
@@ -169,16 +271,16 @@ h2 {
 .form-group label {
   display: block;
   margin-bottom: 10px;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--text-secondary);
 }
 
 .form-group input {
   width: 100%;
   padding: 14px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--input-border);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  color: #fff;
+  background: var(--input-bg);
+  color: var(--text-primary);
   font-size: 14px;
   transition: all 0.3s ease;
 }
@@ -194,16 +296,16 @@ h2 {
 
 .form-group input:focus {
   outline: none;
-  border-color: #e94560;
-  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--accent-primary);
+  background: var(--bg-card-hover);
 }
 
 .test-btn {
   padding: 12px 20px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid var(--border-color);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  color: rgba(255, 255, 255, 0.8);
+  background: var(--bg-card);
+  color: var(--text-secondary);
   font-size: 14px;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -211,9 +313,9 @@ h2 {
 }
 
 .test-btn:hover:not(:disabled) {
-  border-color: #e94560;
-  background: rgba(233, 69, 96, 0.1);
-  color: #fff;
+  border-color: var(--accent-primary);
+  background: var(--accent-light);
+  color: var(--text-primary);
 }
 
 .test-btn:disabled {
@@ -222,7 +324,7 @@ h2 {
 }
 
 .form-group .hint {
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted-light);
   font-size: 12px;
   margin-top: 8px;
 }
@@ -235,7 +337,7 @@ h2 {
 }
 
 .api-format h4 {
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--text-secondary);
   margin-bottom: 15px;
   font-size: 14px;
 }
@@ -252,7 +354,7 @@ h2 {
   padding: 12px 30px;
   border: none;
   border-radius: 10px;
-  background: linear-gradient(45deg, #e94560, #ff6b6b);
+  background: var(--accent-gradient);
   color: #fff;
   font-size: 15px;
   font-weight: bold;
@@ -293,12 +395,12 @@ h2 {
 }
 
 .user-info p {
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--text-secondary);
   margin-bottom: 10px;
   font-size: 14px;
 }
 
 .user-info p span {
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted-light);
 }
 </style>

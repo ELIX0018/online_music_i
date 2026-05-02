@@ -46,6 +46,12 @@
         </div>
         <div class="song-actions">
           <button 
+            @click.stop="openShare(song)" 
+            class="share-btn"
+          >
+            📤
+          </button>
+          <button 
             @click="toggleFavorite(song)" 
             class="favorite-btn"
             :class="{ 'is-favorite': favoriteIds.includes(song.id) }"
@@ -53,6 +59,49 @@
           >
             {{ favoriteIds.includes(song.id) ? '❤️' : '🤍' }}
           </button>
+        </div>
+      </div>
+    </div>
+    
+    <div v-if="shareSong" class="share-modal-overlay" @click.self="closeShare">
+      <div class="share-modal">
+        <div class="share-modal-header">
+          <h3>分享歌曲</h3>
+          <button @click="closeShare" class="share-modal-close">✕</button>
+        </div>
+        
+        <div class="share-song-info">
+          <div class="share-song-cover">
+            <img :src="shareSong.pic" :alt="shareSong.song" @error="handleImageError($event)" />
+          </div>
+          <div class="share-song-details">
+            <p class="share-song-name">{{ shareSong.song }}</p>
+            <p class="share-song-artist">{{ shareSong.sing }}</p>
+          </div>
+        </div>
+        
+        <div class="share-section">
+          <h4>音乐链接</h4>
+          <div class="share-url-container">
+            <div class="share-url-input">{{ shareSong.url }}</div>
+            <button 
+              @click="copyUrl" 
+              class="share-copy-btn"
+              :class="{ 'copied': isCopied }"
+            >
+              {{ isCopied ? '已复制' : '复制' }}
+            </button>
+          </div>
+        </div>
+        
+        <div class="share-section">
+          <h4>二维码</h4>
+          <div class="share-qr-container">
+            <div v-if="qrLoading" class="share-qr-loading">生成中...</div>
+            <img v-else-if="qrCode" :src="qrCode" alt="二维码" class="share-qr-image" />
+            <div v-else class="share-qr-loading">二维码生成失败</div>
+            <p class="share-qr-hint">扫码即可播放这首歌曲</p>
+          </div>
         </div>
       </div>
     </div>
@@ -70,6 +119,11 @@ const loading = ref(false)
 const error = ref('')
 const favoriteIds = ref([])
 const favLoadingIds = ref([])
+
+const shareSong = ref(null)
+const qrCode = ref('')
+const qrLoading = ref(false)
+const isCopied = ref(false)
 
 const currentSong = computed(() => playerStore.currentSong)
 const isPlaying = computed(() => playerStore.isPlaying)
@@ -147,6 +201,54 @@ const handleImageError = (e) => {
   e.target.src = 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iIzMzMyIvPjx0ZXh0IHg9IjUwIiB5PSI1NSIgZm9udC1mYW1pbHk9IkFyaWFsIiBmb250LXNpemU9IjMwIiBmaWxsPSIjNjY2IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbGluZT0ibWlkZGxlIj7wn5C2PC90ZXh0Pjwvc3ZnPg=='
 }
 
+const openShare = async (song) => {
+  shareSong.value = song
+  qrCode.value = ''
+  qrLoading.value = true
+  isCopied.value = false
+  
+  try {
+    const response = await api.post('/share/qrcode', { url: song.url })
+    if (response.data.code === 200) {
+      qrCode.value = response.data.data.qrcode
+    }
+  } catch (e) {
+    console.error('生成二维码失败:', e)
+  } finally {
+    qrLoading.value = false
+  }
+}
+
+const closeShare = () => {
+  shareSong.value = null
+  qrCode.value = ''
+  isCopied.value = false
+}
+
+const copyUrl = async () => {
+  if (!shareSong.value) return
+  
+  try {
+    await navigator.clipboard.writeText(shareSong.value.url)
+    isCopied.value = true
+    setTimeout(() => {
+      isCopied.value = false
+    }, 2000)
+  } catch (e) {
+    console.error('复制失败:', e)
+    const textArea = document.createElement('textarea')
+    textArea.value = shareSong.value.url
+    document.body.appendChild(textArea)
+    textArea.select()
+    document.execCommand('copy')
+    document.body.removeChild(textArea)
+    isCopied.value = true
+    setTimeout(() => {
+      isCopied.value = false
+    }, 2000)
+  }
+}
+
 onMounted(() => {
   loadSongs()
   loadFavorites()
@@ -175,14 +277,14 @@ watch(playerStore.playlist, (newList) => {
 
 .page-header h2 {
   font-size: 28px;
-  color: #fff;
+  color: var(--text-primary);
 }
 
 .play-all-btn {
   padding: 10px 24px;
   border: none;
   border-radius: 25px;
-  background: linear-gradient(45deg, #e94560, #ff6b6b);
+  background: var(--accent-gradient);
   color: #fff;
   font-size: 14px;
   font-weight: bold;
@@ -198,7 +300,7 @@ watch(playerStore.playlist, (newList) => {
 .loading, .empty, .error-message {
   text-align: center;
   padding: 80px 20px;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-muted);
 }
 
 .loading p, .empty p {
@@ -208,12 +310,12 @@ watch(playerStore.playlist, (newList) => {
 .empty .hint {
   font-size: 14px;
   margin-top: 10px;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted-light);
 }
 
 .error-message p {
   font-size: 16px;
-  color: #ff6b6b;
+  color: var(--accent-secondary);
   margin-bottom: 20px;
 }
 
@@ -221,14 +323,14 @@ watch(playerStore.playlist, (newList) => {
   padding: 10px 24px;
   border: none;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background: var(--bg-card);
+  color: var(--text-primary);
   cursor: pointer;
   transition: all 0.3s ease;
 }
 
 .retry-btn:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--bg-card-hover);
 }
 
 .song-list {
@@ -241,21 +343,23 @@ watch(playerStore.playlist, (newList) => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--bg-card);
   border-radius: 15px;
   padding: 15px;
   transition: all 0.3s ease;
   cursor: pointer;
+  border: 1px solid transparent;
 }
 
 .song-item:hover {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--bg-card-hover);
   transform: translateX(5px);
+  border-color: var(--border-color);
 }
 
 .song-item.active {
-  background: rgba(233, 69, 96, 0.2);
-  border-left: 3px solid #e94560;
+  background: var(--accent-light);
+  border-left: 3px solid var(--accent-primary);
 }
 
 .song-info {
@@ -310,23 +414,44 @@ watch(playerStore.playlist, (newList) => {
 
 .song-name {
   font-size: 16px;
-  color: #fff;
+  color: var(--text-primary);
   font-weight: 500;
 }
 
 .song-album {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-muted);
 }
 
 .song-artist {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted-light);
 }
 
 .song-actions {
   display: flex;
   align-items: center;
+  gap: 10px;
+}
+
+.share-btn {
+  background: transparent;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 50%;
+  transition: all 0.3s ease;
+}
+
+.share-btn:hover:not(:disabled) {
+  background: var(--accent-light);
+  transform: scale(1.1);
+}
+
+.share-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .favorite-btn {
@@ -340,7 +465,7 @@ watch(playerStore.playlist, (newList) => {
 }
 
 .favorite-btn:hover:not(:disabled) {
-  background: rgba(233, 69, 96, 0.2);
+  background: var(--accent-light);
   transform: scale(1.1);
 }
 
@@ -357,5 +482,199 @@ watch(playerStore.playlist, (newList) => {
   0% { transform: scale(1); }
   50% { transform: scale(1.3); }
   100% { transform: scale(1); }
+}
+
+.share-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 20px;
+}
+
+.share-modal {
+  background: var(--bg-card);
+  backdrop-filter: blur(20px);
+  border-radius: 20px;
+  padding: 30px;
+  max-width: 400px;
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.share-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.share-modal-header h3 {
+  font-size: 20px;
+  color: var(--text-primary);
+}
+
+.share-modal-close {
+  background: none;
+  border: none;
+  font-size: 24px;
+  cursor: pointer;
+  color: var(--text-muted);
+  padding: 5px;
+  line-height: 1;
+  transition: color 0.3s ease;
+}
+
+.share-modal-close:hover {
+  color: var(--text-primary);
+}
+
+.share-song-info {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 15px;
+  background: var(--bg-card-hover);
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+
+.share-song-cover {
+  width: 80px;
+  height: 80px;
+  border-radius: 10px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.share-song-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.share-song-details {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow: hidden;
+}
+
+.share-song-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.share-song-artist {
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.share-section {
+  margin-bottom: 20px;
+}
+
+.share-section h4 {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: 10px;
+  font-weight: 500;
+}
+
+.share-url-container {
+  display: flex;
+  gap: 10px;
+}
+
+.share-url-input {
+  flex: 1;
+  padding: 12px 15px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-copy-btn {
+  padding: 12px 20px;
+  border: none;
+  border-radius: 10px;
+  background: var(--accent-gradient);
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  white-space: nowrap;
+}
+
+.share-copy-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 5px 15px rgba(233, 69, 96, 0.3);
+}
+
+.share-copy-btn.copied {
+  background: linear-gradient(45deg, #4ade80, #22c55e);
+}
+
+.share-qr-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+  background: var(--bg-card-hover);
+  border-radius: 12px;
+}
+
+.share-qr-loading {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.share-qr-image {
+  width: 200px;
+  height: 200px;
+  border-radius: 10px;
+  background: #fff;
+  padding: 10px;
+}
+
+.share-qr-hint {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--text-muted-light);
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .share-modal {
+    padding: 20px;
+  }
+  
+  .share-song-info {
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .share-url-container {
+    flex-direction: column;
+  }
 }
 </style>

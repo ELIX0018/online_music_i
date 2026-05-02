@@ -22,6 +22,12 @@ def create_app(config_class=Config):
     from routes.favorites import favorites as favorites_blueprint
     app.register_blueprint(favorites_blueprint, url_prefix='/api')
     
+    from routes.share import share as share_blueprint
+    app.register_blueprint(share_blueprint, url_prefix='/api')
+    
+    from routes.history import history as history_blueprint
+    app.register_blueprint(history_blueprint, url_prefix='/api')
+    
     with app.app_context():
         from models import User
         db.create_all()
