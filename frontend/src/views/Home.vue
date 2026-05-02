@@ -26,6 +26,8 @@
       </div>
     </div>
     
+    <CommentBanner />
+    
     <div v-if="loading" class="loading">
       <p>加载中...</p>
     </div>
@@ -133,6 +135,7 @@
 import { ref, onMounted, computed, watch } from 'vue'
 import { usePlayerStore } from '../stores/player'
 import api from '../api'
+import CommentBanner from '../components/CommentBanner.vue'
 
 const playerStore = usePlayerStore()
 const activeTab = ref('standard')
