@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
+import api from '../api'
 
 export const usePlayerStore = defineStore('player', () => {
   const currentSong = ref(null)
@@ -11,6 +12,13 @@ export const usePlayerStore = defineStore('player', () => {
   const currentTime = ref(0)
   const duration = ref(0)
   const volume = ref(0.8)
+  const isRecording = ref(false)
+  
+  const lyrics = ref([])
+  const rawLyrics = ref('')
+  const currentLyricIndex = ref(-1)
+  const isLyricsVisible = ref(true)
+  const lyricsLoading = ref(false)
 
   const hasNext = computed(() => {
     if (playlist.value.length === 0) return false
@@ -28,6 +36,26 @@ export const usePlayerStore = defineStore('player', () => {
     return false
   })
 
+  async function recordPlay(song) {
+    if (!song || isRecording.value) return
+    
+    isRecording.value = true
+    try {
+      await api.post('/play', {
+        id: song.id,
+        song: song.song,
+        alias: song.alias,
+        sing: song.sing,
+        pic: song.pic,
+        url: song.url
+      })
+    } catch (e) {
+      console.error('记录播放失败:', e)
+    } finally {
+      isRecording.value = false
+    }
+  }
+
   function setPlaylist(songs, mode = 'list') {
     playlist.value = [...songs]
     playMode.value = mode
@@ -39,6 +67,7 @@ export const usePlayerStore = defineStore('player', () => {
     currentSong.value = song
     currentIndex.value = index
     isPlaying.value = true
+    recordPlay(song)
   }
 
   function togglePlay() {
@@ -63,6 +92,7 @@ export const usePlayerStore = defineStore('player', () => {
 
     currentSong.value = playlist.value[currentIndex.value]
     isPlaying.value = true
+    recordPlay(currentSong.value)
   }
 
   function playPrev() {
@@ -83,6 +113,7 @@ export const usePlayerStore = defineStore('player', () => {
 
     currentSong.value = playlist.value[currentIndex.value]
     isPlaying.value = true
+    recordPlay(currentSong.value)
   }
 
   function setLoopMode(mode) {
@@ -117,6 +148,7 @@ export const usePlayerStore = defineStore('player', () => {
       currentIndex.value = index
       currentSong.value = song
       isPlaying.value = true
+      recordPlay(song)
     }
   }
 
@@ -141,6 +173,131 @@ export const usePlayerStore = defineStore('player', () => {
     }
   }
 
+  function parseLyrics(rawLyricsText) {
+    const lines = rawLyricsText.split(/\r?\n/)
+    const parsed = []
+    const timeRegex = /\[(\d{2}):(\d{2})\.(\d{2,3})\]/g
+    
+    for (const line of lines) {
+      if (!line.trim()) continue
+      
+      const times = []
+      let match
+      let remainingText = line
+      
+      while ((match = timeRegex.exec(line)) !== null) {
+        const minutes = parseInt(match[1])
+        const seconds = parseInt(match[2])
+        const milliseconds = parseInt(match[3].padEnd(3, '0'))
+        const time = minutes * 60 + seconds + milliseconds / 1000
+        times.push(time)
+      }
+      
+      remainingText = line.replace(timeRegex, '').trim()
+      
+      if (remainingText && times.length > 0) {
+        for (const time of times) {
+          parsed.push({ time, text: remainingText })
+        }
+      }
+    }
+    
+    return parsed.sort((a, b) => a.time - b.time)
+  }
+
+  async function fetchLyrics(song) {
+    if (!song) {
+      clearLyrics()
+      return
+    }
+    
+    if (song.type !== 'kugou' || !song.hash) {
+      clearLyrics()
+      return
+    }
+    
+    if (lyricsLoading.value) return
+    
+    lyricsLoading.value = true
+    
+    try {
+      const response = await api.get(`/song/lyrics/${song.hash}`)
+      if (response.data.code === 200) {
+        rawLyrics.value = response.data.data.lyrics || ''
+        lyrics.value = response.data.data.parsed_lyrics || []
+        
+        if (lyrics.value.length === 0 && rawLyrics.value) {
+          lyrics.value = parseLyrics(rawLyrics.value)
+        }
+      } else {
+        clearLyrics()
+      }
+    } catch (e) {
+      console.error('获取歌词失败:', e)
+      clearLyrics()
+    } finally {
+      lyricsLoading.value = false
+    }
+  }
+
+  function clearLyrics() {
+    lyrics.value = []
+    rawLyrics.value = ''
+    currentLyricIndex.value = -1
+  }
+
+  function updateCurrentLyricIndex(time) {
+    if (lyrics.value.length === 0) {
+      currentLyricIndex.value = -1
+      return
+    }
+    
+    let index = -1
+    for (let i = 0; i < lyrics.value.length; i++) {
+      if (lyrics.value[i].time <= time) {
+        index = i
+      } else {
+        break
+      }
+    }
+    
+    currentLyricIndex.value = index
+  }
+
+  function toggleLyricsVisible() {
+    isLyricsVisible.value = !isLyricsVisible.value
+  }
+
+  function setLyricsVisible(visible) {
+    isLyricsVisible.value = visible
+  }
+
+  const currentLyric = computed(() => {
+    if (currentLyricIndex.value >= 0 && currentLyricIndex.value < lyrics.value.length) {
+      return lyrics.value[currentLyricIndex.value]
+    }
+    return null
+  })
+
+  const nextLyric = computed(() => {
+    if (currentLyricIndex.value >= 0 && currentLyricIndex.value < lyrics.value.length - 1) {
+      return lyrics.value[currentLyricIndex.value + 1]
+    }
+    return null
+  })
+
+  watch(currentSong, (newSong) => {
+    if (newSong) {
+      fetchLyrics(newSong)
+    } else {
+      clearLyrics()
+    }
+  })
+
+  watch(currentTime, (newTime) => {
+    updateCurrentLyricIndex(newTime)
+  })
+
   return {
     currentSong,
     playlist,
@@ -153,6 +310,13 @@ export const usePlayerStore = defineStore('player', () => {
     volume,
     hasNext,
     hasPrev,
+    lyrics,
+    rawLyrics,
+    currentLyricIndex,
+    isLyricsVisible,
+    lyricsLoading,
+    currentLyric,
+    nextLyric,
     setPlaylist,
     playSong,
     togglePlay,
@@ -164,6 +328,13 @@ export const usePlayerStore = defineStore('player', () => {
     setDuration,
     setVolume,
     playFromPlaylist,
-    removeFromPlaylist
+    removeFromPlaylist,
+    recordPlay,
+    fetchLyrics,
+    clearLyrics,
+    parseLyrics,
+    updateCurrentLyricIndex,
+    toggleLyricsVisible,
+    setLyricsVisible
   }
 })

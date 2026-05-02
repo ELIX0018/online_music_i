@@ -4,8 +4,30 @@
       <h2>设置</h2>
       
       <div class="setting-section">
+        <h3>主题设置</h3>
+        <p class="description">选择应用主题模式，支持日间、夜间或自动按时间切换</p>
+        
+        <div class="theme-options">
+          <div 
+            v-for="option in themeOptions" 
+            :key="option.value"
+            class="theme-option"
+            :class="{ active: themeMode === option.value }"
+            @click="setTheme(option.value)"
+          >
+            <span class="theme-icon">{{ option.icon }}</span>
+            <span class="theme-label">{{ option.label }}</span>
+          </div>
+        </div>
+        
+        <p class="current-theme-info">
+          当前实际主题：<strong>{{ actualThemeLabel }}</strong>
+        </p>
+      </div>
+      
+      <div class="setting-section">
         <h3>API 地址配置</h3>
-        <p class="description">配置音乐 API 地址，用于获取歌曲列表</p>
+        <p class="description">配置音乐 API 地址，用于获取歌曲列表。系统会自动检测并识别 API 格式类型。</p>
         
         <div class="form-group">
           <label>当前 API 地址</label>
@@ -26,9 +48,20 @@
           <p class="hint">格式示例：http://example.com/api/songs</p>
         </div>
         
+        <div v-if="detectedApiType" class="api-type-info" :class="detectedApiType.type">
+          <div class="api-type-header">
+            <span class="api-type-icon">{{ apiTypeIcon }}</span>
+            <span class="api-type-label">{{ apiTypeLabel }}</span>
+          </div>
+          <p class="api-type-description">{{ detectedApiType.description || detectedApiType.error || '' }}</p>
+        </div>
+        
         <div class="api-format">
-          <h4>API 返回格式要求：</h4>
-          <pre>{
+          <h4>支持的 API 格式：</h4>
+          
+          <div class="format-section">
+            <h5>📋 标准格式：</h5>
+            <pre>{
   "code": 200,
   "msg": "成功",
   "data": [
@@ -42,6 +75,29 @@
     }
   ]
 }</pre>
+          </div>
+          
+          <div class="format-section">
+            <h5>🎧 酷狗格式：</h5>
+            <pre>{
+  "JS_CSS_DATE": 20130320,
+  "data": [
+    {
+      "filename": "音乐名称",
+      "hash": "音乐id",
+      "imgurl": "封面图片",
+      "title": "音乐标题",
+      "extra": {
+        "intro": "音乐简介"
+      }
+    }
+  ]
+}</pre>
+            <p class="format-note">
+              注意：酷狗格式需要通过 hash 获取播放链接，系统会自动调用 
+              <code>http://m.kugou.com/app/i/getSongInfo.php?cmd=playInfo&hash=音乐id</code>
+            </p>
+          </div>
         </div>
         
         <button 
@@ -71,24 +127,76 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useAuthStore } from '../stores/auth'
+import { useThemeStore } from '../stores/theme'
 
 const authStore = useAuthStore()
+const themeStore = useThemeStore()
 const user = computed(() => authStore.user)
+
+const themeMode = computed(() => themeStore.themeMode)
+
+const themeOptions = [
+  { value: 'light', label: '日间模式', icon: '☀️' },
+  { value: 'dark', label: '夜间模式', icon: '🌙' },
+  { value: 'auto', label: '自动切换', icon: '🔄' }
+]
+
+const actualThemeLabel = computed(() => {
+  if (themeStore.themeMode === 'auto') {
+    return themeStore.isDark ? '夜间模式' : '日间模式'
+  }
+  return themeStore.isDark ? '夜间模式' : '日间模式'
+})
+
+const setTheme = (mode) => {
+  themeStore.setThemeMode(mode)
+}
 
 const apiUrl = ref(user.value?.api_url || '')
 const saving = ref(false)
 const testing = ref(false)
 const message = ref('')
 const isSuccess = ref(false)
+const detectedApiType = ref(null)
+
+const apiTypeLabel = computed(() => {
+  if (!detectedApiType.value) return ''
+  const labels = {
+    'standard': '标准格式API',
+    'kugou': '酷狗格式API',
+    'unknown': '未知格式',
+    'none': '未配置'
+  }
+  return labels[detectedApiType.value.type] || '未知格式'
+})
+
+const apiTypeIcon = computed(() => {
+  if (!detectedApiType.value) return ''
+  const icons = {
+    'standard': '📋',
+    'kugou': '🎧',
+    'unknown': '❓',
+    'none': '🔒'
+  }
+  return icons[detectedApiType.value.type] || '❓'
+})
 
 const testApiConnection = async () => {
   testing.value = true
   message.value = ''
+  detectedApiType.value = null
   
   try {
     const result = await authStore.testApiUrl(apiUrl.value)
     message.value = result.message
     isSuccess.value = result.success
+    
+    if (result.api_type) {
+      detectedApiType.value = {
+        type: result.api_type,
+        description: result.description
+      }
+    }
   } catch (e) {
     message.value = '网络错误，请稍后重试'
     isSuccess.value = false
@@ -131,7 +239,7 @@ const saveApiUrl = async () => {
 }
 
 .settings-container {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--bg-card);
   backdrop-filter: blur(20px);
   border-radius: 20px;
   padding: 40px;
@@ -140,26 +248,85 @@ const saveApiUrl = async () => {
 h2 {
   font-size: 28px;
   margin-bottom: 30px;
-  color: #fff;
+  color: var(--text-primary);
 }
 
 .setting-section {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--bg-card);
   border-radius: 15px;
   padding: 25px;
   margin-bottom: 20px;
+  border: 1px solid var(--border-color);
 }
 
 .setting-section h3 {
   font-size: 20px;
   margin-bottom: 15px;
-  color: #fff;
+  color: var(--text-primary);
 }
 
 .description {
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-muted);
   margin-bottom: 20px;
   font-size: 14px;
+}
+
+.theme-options {
+  display: flex;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+
+.theme-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 30px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 2px solid var(--border-color);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  min-width: 100px;
+}
+
+.theme-option:hover {
+  border-color: var(--accent-primary);
+  background: var(--bg-card-hover);
+}
+
+.theme-option.active {
+  border-color: var(--accent-primary);
+  background: var(--accent-light);
+  box-shadow: 0 0 0 3px rgba(233, 69, 96, 0.1);
+}
+
+.theme-icon {
+  font-size: 28px;
+}
+
+.theme-label {
+  font-size: 14px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.theme-option.active .theme-label {
+  color: var(--accent-primary);
+}
+
+.current-theme-info {
+  margin-top: 15px;
+  padding: 12px 16px;
+  background: var(--bg-card);
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.current-theme-info strong {
+  color: var(--accent-primary);
 }
 
 .form-group {
@@ -169,16 +336,16 @@ h2 {
 .form-group label {
   display: block;
   margin-bottom: 10px;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--text-secondary);
 }
 
 .form-group input {
   width: 100%;
   padding: 14px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--input-border);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  color: #fff;
+  background: var(--input-bg);
+  color: var(--text-primary);
   font-size: 14px;
   transition: all 0.3s ease;
 }
@@ -194,16 +361,16 @@ h2 {
 
 .form-group input:focus {
   outline: none;
-  border-color: #e94560;
-  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--accent-primary);
+  background: var(--bg-card-hover);
 }
 
 .test-btn {
   padding: 12px 20px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid var(--border-color);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  color: rgba(255, 255, 255, 0.8);
+  background: var(--bg-card);
+  color: var(--text-secondary);
   font-size: 14px;
   cursor: pointer;
   transition: all 0.3s ease;
@@ -211,9 +378,9 @@ h2 {
 }
 
 .test-btn:hover:not(:disabled) {
-  border-color: #e94560;
-  background: rgba(233, 69, 96, 0.1);
-  color: #fff;
+  border-color: var(--accent-primary);
+  background: var(--accent-light);
+  color: var(--text-primary);
 }
 
 .test-btn:disabled {
@@ -222,9 +389,54 @@ h2 {
 }
 
 .form-group .hint {
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted-light);
   font-size: 12px;
   margin-top: 8px;
+}
+
+.api-type-info {
+  padding: 15px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+  border: 1px solid var(--border-color);
+}
+
+.api-type-info.standard {
+  background: rgba(168, 230, 207, 0.1);
+  border-color: #4ade80;
+}
+
+.api-type-info.kugou {
+  background: rgba(96, 165, 250, 0.1);
+  border-color: #60a5fa;
+}
+
+.api-type-info.unknown {
+  background: rgba(251, 191, 36, 0.1);
+  border-color: #fbbf24;
+}
+
+.api-type-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.api-type-icon {
+  font-size: 24px;
+}
+
+.api-type-label {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.api-type-description {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0;
 }
 
 .api-format {
@@ -235,7 +447,7 @@ h2 {
 }
 
 .api-format h4 {
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--text-secondary);
   margin-bottom: 15px;
   font-size: 14px;
 }
@@ -248,11 +460,46 @@ h2 {
   white-space: pre-wrap;
 }
 
+.format-section {
+  margin-bottom: 20px;
+  padding: 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+}
+
+.format-section:last-child {
+  margin-bottom: 0;
+}
+
+.format-section h5 {
+  color: var(--text-primary);
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.format-note {
+  margin-top: 10px;
+  padding: 10px;
+  background: rgba(96, 165, 250, 0.1);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.format-note code {
+  background: rgba(0, 0, 0, 0.2);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: #60a5fa;
+}
+
 .save-btn {
   padding: 12px 30px;
   border: none;
   border-radius: 10px;
-  background: linear-gradient(45deg, #e94560, #ff6b6b);
+  background: var(--accent-gradient);
   color: #fff;
   font-size: 15px;
   font-weight: bold;
@@ -293,12 +540,12 @@ h2 {
 }
 
 .user-info p {
-  color: rgba(255, 255, 255, 0.7);
+  color: var(--text-secondary);
   margin-bottom: 10px;
   font-size: 14px;
 }
 
 .user-info p span {
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted-light);
 }
 </style>

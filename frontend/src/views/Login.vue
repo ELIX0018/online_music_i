@@ -111,20 +111,21 @@ const handleSubmit = async () => {
 }
 
 .login-container {
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--bg-card);
   backdrop-filter: blur(20px);
   border-radius: 20px;
   padding: 40px;
   width: 100%;
   max-width: 400px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+  border: 1px solid var(--border-color);
 }
 
 .title {
   text-align: center;
   font-size: 32px;
   margin-bottom: 30px;
-  background: linear-gradient(45deg, #e94560, #ff6b6b);
+  background: var(--accent-gradient);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -133,7 +134,7 @@ const handleSubmit = async () => {
 .tabs {
   display: flex;
   margin-bottom: 30px;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--bg-card);
   border-radius: 10px;
   padding: 5px;
 }
@@ -143,7 +144,7 @@ const handleSubmit = async () => {
   padding: 12px;
   border: none;
   background: transparent;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-muted);
   cursor: pointer;
   border-radius: 8px;
   font-size: 16px;
@@ -151,7 +152,7 @@ const handleSubmit = async () => {
 }
 
 .tabs button.active {
-  background: rgba(233, 69, 96, 0.8);
+  background: var(--accent-gradient);
   color: #fff;
 }
 
@@ -162,32 +163,32 @@ const handleSubmit = async () => {
 .login-form label {
   display: block;
   margin-bottom: 8px;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--text-secondary);
 }
 
 .login-form input {
   width: 100%;
   padding: 14px 18px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--input-border);
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  color: #fff;
+  background: var(--input-bg);
+  color: var(--text-primary);
   font-size: 16px;
   transition: all 0.3s ease;
 }
 
 .login-form input:focus {
   outline: none;
-  border-color: #e94560;
-  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--accent-primary);
+  background: var(--bg-card-hover);
 }
 
 .login-form input::placeholder {
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted-light);
 }
 
 .error {
-  color: #ff6b6b;
+  color: var(--accent-secondary);
   font-size: 14px;
   margin-bottom: 15px;
   text-align: center;
@@ -198,7 +199,7 @@ const handleSubmit = async () => {
   padding: 14px;
   border: none;
   border-radius: 10px;
-  background: linear-gradient(45deg, #e94560, #ff6b6b);
+  background: var(--accent-gradient);
   color: #fff;
   font-size: 16px;
   font-weight: bold;

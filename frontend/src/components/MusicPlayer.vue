@@ -2,7 +2,7 @@
   <div class="music-player" :class="{ 'has-song': currentSong }">
     <div class="player-container">
       <div class="player-left">
-        <div v-if="currentSong" class="song-info-mini">
+        <div v-if="currentSong" class="song-info-mini" @click="goToPlayerPage">
           <div class="mini-cover">
             <img :src="currentSong.pic" :alt="currentSong.song" @error="handleImageError($event)" />
           </div>
@@ -76,7 +76,9 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { usePlayerStore } from '../stores/player'
+import { useRouter } from 'vue-router'
 
+const router = useRouter()
 const playerStore = usePlayerStore()
 const audioRef = ref(null)
 
@@ -119,6 +121,12 @@ const formatTime = (seconds) => {
   const mins = Math.floor(seconds / 60)
   const secs = Math.floor(seconds % 60)
   return `${mins}:${secs.toString().padStart(2, '0')}`
+}
+
+const goToPlayerPage = () => {
+  if (currentSong.value) {
+    router.push('/player')
+  }
 }
 
 const togglePlay = () => {
@@ -237,11 +245,12 @@ onUnmounted(() => {
   bottom: 0;
   left: 0;
   right: 0;
-  background: rgba(20, 20, 40, 0.95);
+  background: var(--bg-secondary);
   backdrop-filter: blur(20px);
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid var(--border-color);
   z-index: 1000;
   padding: 15px 0;
+  transition: background 0.3s ease;
 }
 
 .player-container {
@@ -262,6 +271,16 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 12px;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.song-info-mini:hover {
+  transform: translateX(3px);
+}
+
+.song-info-mini:hover .mini-cover {
+  box-shadow: 0 4px 12px rgba(233, 69, 96, 0.3);
 }
 
 .mini-cover {
@@ -270,6 +289,7 @@ onUnmounted(() => {
   border-radius: 8px;
   overflow: hidden;
   flex-shrink: 0;
+  transition: box-shadow 0.2s ease;
 }
 
 .mini-cover img {
@@ -284,7 +304,7 @@ onUnmounted(() => {
 
 .mini-name {
   font-size: 14px;
-  color: #fff;
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -293,7 +313,7 @@ onUnmounted(() => {
 
 .mini-artist {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -301,7 +321,7 @@ onUnmounted(() => {
 }
 
 .no-song {
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted-light);
   font-size: 14px;
 }
 
@@ -323,7 +343,7 @@ onUnmounted(() => {
 .control-btn {
   background: transparent;
   border: none;
-  color: #fff;
+  color: var(--text-primary);
   font-size: 20px;
   cursor: pointer;
   padding: 8px;
@@ -334,7 +354,7 @@ onUnmounted(() => {
 
 .control-btn:hover:not(:disabled) {
   opacity: 1;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--bg-card-hover);
   transform: scale(1.1);
 }
 
@@ -345,7 +365,7 @@ onUnmounted(() => {
 
 .play-btn {
   font-size: 28px;
-  background: linear-gradient(45deg, #e94560, #ff6b6b);
+  background: var(--accent-gradient);
   width: 50px;
   height: 50px;
   display: flex;
@@ -368,7 +388,7 @@ onUnmounted(() => {
 
 .time {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.6);
+  color: var(--text-muted);
   min-width: 40px;
   text-align: center;
 }
@@ -376,7 +396,7 @@ onUnmounted(() => {
 .progress-bar {
   flex: 1;
   height: 4px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--border-color);
   border-radius: 2px;
   position: relative;
   cursor: pointer;
@@ -388,7 +408,7 @@ onUnmounted(() => {
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #e94560, #ff6b6b);
+  background: var(--accent-gradient);
   border-radius: 2px;
   position: relative;
 }
@@ -396,7 +416,7 @@ onUnmounted(() => {
 .progress-thumb {
   width: 12px;
   height: 12px;
-  background: #fff;
+  background: var(--text-primary);
   border-radius: 50%;
   position: absolute;
   top: 50%;
@@ -426,12 +446,12 @@ onUnmounted(() => {
 
 .mode-label {
   font-size: 10px;
-  color: rgba(255, 255, 255, 0.4);
+  color: var(--text-muted-light);
 }
 
 .mode-value {
   font-size: 12px;
-  color: #e94560;
+  color: var(--accent-primary);
   font-weight: 500;
 }
 
@@ -448,7 +468,7 @@ onUnmounted(() => {
 
 .loop-btn:hover {
   opacity: 1;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--bg-card-hover);
   transform: scale(1.1);
 }
 
@@ -476,7 +496,7 @@ onUnmounted(() => {
   width: 80px;
   height: 4px;
   -webkit-appearance: none;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--border-color);
   border-radius: 2px;
   outline: none;
 }
@@ -485,7 +505,7 @@ onUnmounted(() => {
   -webkit-appearance: none;
   width: 12px;
   height: 12px;
-  background: #e94560;
+  background: var(--accent-primary);
   border-radius: 50%;
   cursor: pointer;
   transition: transform 0.2s ease;
@@ -498,7 +518,7 @@ onUnmounted(() => {
 .volume-slider::-moz-range-thumb {
   width: 12px;
   height: 12px;
-  background: #e94560;
+  background: var(--accent-primary);
   border-radius: 50%;
   cursor: pointer;
   border: none;
