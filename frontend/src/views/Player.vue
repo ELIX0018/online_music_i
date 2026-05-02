@@ -219,12 +219,13 @@ watch(currentLyricIndex, () => {
   justify-content: center;
   position: relative;
   overflow: hidden;
+  padding: 20px 0;
 }
 
 .player-container {
   width: 100%;
-  max-width: 800px;
-  padding: 20px;
+  max-width: 600px;
+  padding: 0 20px;
   position: relative;
   z-index: 1;
 }
@@ -237,28 +238,31 @@ watch(currentLyricIndex, () => {
   bottom: 0;
   background-size: cover;
   background-position: center;
-  filter: blur(50px) brightness(0.3);
+  filter: blur(60px) brightness(0.25);
   z-index: 0;
+  opacity: 0.8;
 }
 
 .player-content {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 30px;
+  gap: 0;
 }
 
 .cover-section {
   position: relative;
+  margin-bottom: 20px;
+  flex-shrink: 0;
 }
 
 .cover-wrapper {
-  width: 280px;
-  height: 280px;
+  width: 180px;
+  height: 180px;
   border-radius: 50%;
   overflow: hidden;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-  border: 8px solid var(--bg-card);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+  border: 6px solid var(--bg-card);
   position: relative;
 }
 
@@ -283,33 +287,41 @@ watch(currentLyricIndex, () => {
 
 .song-info-section {
   text-align: center;
+  margin-bottom: 16px;
+  flex-shrink: 0;
 }
 
 .song-name {
-  font-size: 28px;
+  font-size: 22px;
   font-weight: 700;
   color: var(--text-primary);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
 }
 
 .song-artist {
-  font-size: 18px;
+  font-size: 16px;
   color: var(--text-secondary);
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
 .song-album {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
 .lyrics-section {
   width: 100%;
   max-width: 500px;
-  height: 180px;
+  height: 160px;
   overflow: hidden;
   position: relative;
+  margin-bottom: 16px;
+  flex-shrink: 0;
+  background: var(--bg-card);
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  backdrop-filter: blur(10px);
 }
 
 .lyrics-container {
@@ -330,39 +342,40 @@ watch(currentLyricIndex, () => {
   justify-content: center;
   height: 100%;
   color: var(--text-muted);
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .lyrics-list {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 20px 0;
-  gap: 20px;
+  padding: 15px 0;
+  gap: 12px;
 }
 
 .lyric-line {
-  font-size: 20px;
+  font-size: 18px;
   text-align: center;
   transition: all 0.3s ease;
-  padding: 8px 16px;
+  padding: 6px 16px;
   border-radius: 8px;
-  min-height: 36px;
+  min-height: 32px;
+  line-height: 1.4;
 }
 
 .lyric-line.prev,
 .lyric-line.next {
-  font-size: 16px;
+  font-size: 14px;
   color: var(--text-muted);
-  opacity: 0.6;
+  opacity: 0.5;
 }
 
 .lyric-line.current {
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 600;
   color: var(--accent-primary);
   background: var(--accent-light);
-  text-shadow: 0 2px 10px rgba(233, 69, 96, 0.3);
+  text-shadow: none;
 }
 
 .controls-section {
@@ -370,7 +383,8 @@ watch(currentLyricIndex, () => {
   max-width: 500px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
+  flex-shrink: 0;
 }
 
 .progress-container {
@@ -574,25 +588,53 @@ watch(currentLyricIndex, () => {
 }
 
 @media (max-width: 768px) {
+  .player-page {
+    padding: 10px 0;
+  }
+  
+  .player-container {
+    max-width: 100%;
+  }
+  
   .cover-wrapper {
-    width: 220px;
-    height: 220px;
+    width: 140px;
+    height: 140px;
+    border-width: 4px;
+  }
+  
+  .cover-section {
+    margin-bottom: 16px;
   }
   
   .song-name {
-    font-size: 22px;
-  }
-  
-  .song-artist {
-    font-size: 16px;
-  }
-  
-  .lyric-line {
     font-size: 18px;
   }
   
+  .song-artist {
+    font-size: 14px;
+  }
+  
+  .song-album {
+    font-size: 12px;
+  }
+  
+  .lyrics-section {
+    height: 140px;
+    margin-bottom: 12px;
+  }
+  
+  .lyric-line {
+    font-size: 16px;
+    padding: 4px 12px;
+  }
+  
   .lyric-line.current {
-    font-size: 20px;
+    font-size: 18px;
+  }
+  
+  .lyric-line.prev,
+  .lyric-line.next {
+    font-size: 13px;
   }
   
   .play-btn {
@@ -603,7 +645,7 @@ watch(currentLyricIndex, () => {
   
   .extra-controls {
     flex-direction: column;
-    gap: 15px;
+    gap: 12px;
   }
 }
 </style>
