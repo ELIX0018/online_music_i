@@ -67,12 +67,15 @@ export const useAuthStore = defineStore('auth', () => {
       const response = await api.post('/test_api', { api_url: apiUrl })
       return { 
         success: response.data.success, 
-        message: response.data.msg 
+        message: response.data.msg,
+        api_type: response.data.api_type,
+        description: response.data.description
       }
     } catch (e) {
       return { 
         success: false, 
-        message: e.response?.data?.msg || '网络错误，请稍后重试' 
+        message: e.response?.data?.msg || '网络错误，请稍后重试',
+        api_type: e.response?.data?.api_type
       }
     }
   }

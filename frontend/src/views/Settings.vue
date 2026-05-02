@@ -27,7 +27,7 @@
       
       <div class="setting-section">
         <h3>API 地址配置</h3>
-        <p class="description">配置音乐 API 地址，用于获取歌曲列表</p>
+        <p class="description">配置音乐 API 地址，用于获取歌曲列表。系统会自动检测并识别 API 格式类型。</p>
         
         <div class="form-group">
           <label>当前 API 地址</label>
@@ -48,9 +48,20 @@
           <p class="hint">格式示例：http://example.com/api/songs</p>
         </div>
         
+        <div v-if="detectedApiType" class="api-type-info" :class="detectedApiType.type">
+          <div class="api-type-header">
+            <span class="api-type-icon">{{ apiTypeIcon }}</span>
+            <span class="api-type-label">{{ apiTypeLabel }}</span>
+          </div>
+          <p class="api-type-description">{{ detectedApiType.description || detectedApiType.error || '' }}</p>
+        </div>
+        
         <div class="api-format">
-          <h4>API 返回格式要求：</h4>
-          <pre>{
+          <h4>支持的 API 格式：</h4>
+          
+          <div class="format-section">
+            <h5>📋 标准格式：</h5>
+            <pre>{
   "code": 200,
   "msg": "成功",
   "data": [
@@ -64,6 +75,29 @@
     }
   ]
 }</pre>
+          </div>
+          
+          <div class="format-section">
+            <h5>🎧 酷狗格式：</h5>
+            <pre>{
+  "JS_CSS_DATE": 20130320,
+  "data": [
+    {
+      "filename": "音乐名称",
+      "hash": "音乐id",
+      "imgurl": "封面图片",
+      "title": "音乐标题",
+      "extra": {
+        "intro": "音乐简介"
+      }
+    }
+  ]
+}</pre>
+            <p class="format-note">
+              注意：酷狗格式需要通过 hash 获取播放链接，系统会自动调用 
+              <code>http://m.kugou.com/app/i/getSongInfo.php?cmd=playInfo&hash=音乐id</code>
+            </p>
+          </div>
         </div>
         
         <button 
@@ -123,15 +157,46 @@ const saving = ref(false)
 const testing = ref(false)
 const message = ref('')
 const isSuccess = ref(false)
+const detectedApiType = ref(null)
+
+const apiTypeLabel = computed(() => {
+  if (!detectedApiType.value) return ''
+  const labels = {
+    'standard': '标准格式API',
+    'kugou': '酷狗格式API',
+    'unknown': '未知格式',
+    'none': '未配置'
+  }
+  return labels[detectedApiType.value.type] || '未知格式'
+})
+
+const apiTypeIcon = computed(() => {
+  if (!detectedApiType.value) return ''
+  const icons = {
+    'standard': '📋',
+    'kugou': '🎧',
+    'unknown': '❓',
+    'none': '🔒'
+  }
+  return icons[detectedApiType.value.type] || '❓'
+})
 
 const testApiConnection = async () => {
   testing.value = true
   message.value = ''
+  detectedApiType.value = null
   
   try {
     const result = await authStore.testApiUrl(apiUrl.value)
     message.value = result.message
     isSuccess.value = result.success
+    
+    if (result.api_type) {
+      detectedApiType.value = {
+        type: result.api_type,
+        description: result.description
+      }
+    }
   } catch (e) {
     message.value = '网络错误，请稍后重试'
     isSuccess.value = false
@@ -329,6 +394,51 @@ h2 {
   margin-top: 8px;
 }
 
+.api-type-info {
+  padding: 15px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+  border: 1px solid var(--border-color);
+}
+
+.api-type-info.standard {
+  background: rgba(168, 230, 207, 0.1);
+  border-color: #4ade80;
+}
+
+.api-type-info.kugou {
+  background: rgba(96, 165, 250, 0.1);
+  border-color: #60a5fa;
+}
+
+.api-type-info.unknown {
+  background: rgba(251, 191, 36, 0.1);
+  border-color: #fbbf24;
+}
+
+.api-type-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.api-type-icon {
+  font-size: 24px;
+}
+
+.api-type-label {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.api-type-description {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 0;
+}
+
 .api-format {
   background: rgba(0, 0, 0, 0.2);
   border-radius: 10px;
@@ -348,6 +458,41 @@ h2 {
   line-height: 1.6;
   overflow-x: auto;
   white-space: pre-wrap;
+}
+
+.format-section {
+  margin-bottom: 20px;
+  padding: 15px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+}
+
+.format-section:last-child {
+  margin-bottom: 0;
+}
+
+.format-section h5 {
+  color: var(--text-primary);
+  margin-bottom: 10px;
+  font-size: 14px;
+}
+
+.format-note {
+  margin-top: 10px;
+  padding: 10px;
+  background: rgba(96, 165, 250, 0.1);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+
+.format-note code {
+  background: rgba(0, 0, 0, 0.2);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: #60a5fa;
 }
 
 .save-btn {
