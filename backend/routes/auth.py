@@ -1,4 +1,5 @@
 import requests
+from datetime import datetime
 from flask import Blueprint, request, jsonify, session
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -41,13 +42,17 @@ def login():
     login_user(user, remember=True)
     session.permanent = True
     
+    server_time = datetime.now()
+    
     return jsonify({
         'code': 200,
         'msg': '登录成功',
         'data': {
             'id': user.id,
             'username': user.username,
-            'api_url': user.api_url
+            'api_url': user.api_url,
+            'server_time': server_time.isoformat(),
+            'server_hour': server_time.hour
         }
     })
 
@@ -60,12 +65,15 @@ def logout():
 @auth.route('/user', methods=['GET'])
 @login_required
 def get_user():
+    server_time = datetime.now()
     return jsonify({
         'code': 200,
         'data': {
             'id': current_user.id,
             'username': current_user.username,
-            'api_url': current_user.api_url
+            'api_url': current_user.api_url,
+            'server_time': server_time.isoformat(),
+            'server_hour': server_time.hour
         }
     })
 

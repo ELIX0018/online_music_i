@@ -1,12 +1,18 @@
 import { defineStore } from 'pinia'
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 
 export const useThemeStore = defineStore('theme', () => {
   const themeMode = ref(localStorage.getItem('themeMode') || 'auto')
   const currentTheme = ref('dark')
+  const serverTimeOffset = ref(parseInt(localStorage.getItem('serverTimeOffset') || '0'))
 
   const isDark = computed(() => currentTheme.value === 'dark')
   const isLight = computed(() => currentTheme.value === 'light')
+
+  function getCurrentHour() {
+    const now = Date.now() + serverTimeOffset.value
+    return new Date(now).getHours()
+  }
 
   function applyTheme(theme) {
     currentTheme.value = theme
@@ -15,11 +21,22 @@ export const useThemeStore = defineStore('theme', () => {
   }
 
   function updateThemeBasedOnTime() {
-    const hour = new Date().getHours()
+    const hour = getCurrentHour()
     if (hour >= 6 && hour < 18) {
       applyTheme('light')
     } else {
       applyTheme('dark')
+    }
+  }
+
+  function calibrateTime(serverTimeStr) {
+    try {
+      const serverTime = new Date(serverTimeStr).getTime()
+      const clientTime = Date.now()
+      serverTimeOffset.value = serverTime - clientTime
+      localStorage.setItem('serverTimeOffset', serverTimeOffset.value.toString())
+    } catch (e) {
+      console.error('校准时间失败:', e)
     }
   }
 
@@ -37,6 +54,11 @@ export const useThemeStore = defineStore('theme', () => {
   }
 
   function initTheme() {
+    const savedOffset = localStorage.getItem('serverTimeOffset')
+    if (savedOffset) {
+      serverTimeOffset.value = parseInt(savedOffset)
+    }
+
     const savedMode = localStorage.getItem('themeMode') || 'auto'
     themeMode.value = savedMode
 
@@ -52,10 +74,13 @@ export const useThemeStore = defineStore('theme', () => {
   return {
     themeMode,
     currentTheme,
+    serverTimeOffset,
     isDark,
     isLight,
     setThemeMode,
     initTheme,
-    updateThemeBasedOnTime
+    updateThemeBasedOnTime,
+    calibrateTime,
+    getCurrentHour
   }
 })

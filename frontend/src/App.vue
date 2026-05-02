@@ -55,6 +55,7 @@ onMounted(() => {
   --bg-secondary: rgba(0, 0, 0, 0.3);
   --bg-card: rgba(255, 255, 255, 0.05);
   --bg-card-hover: rgba(255, 255, 255, 0.1);
+  --bg-overlay: rgba(0, 0, 0, 0.6);
   --text-primary: #ffffff;
   --text-secondary: rgba(255, 255, 255, 0.8);
   --text-muted: rgba(255, 255, 255, 0.6);
@@ -73,6 +74,7 @@ onMounted(() => {
   --bg-secondary: rgba(255, 255, 255, 0.8);
   --bg-card: rgba(0, 0, 0, 0.03);
   --bg-card-hover: rgba(0, 0, 0, 0.06);
+  --bg-overlay: rgba(255, 255, 255, 0.7);
   --text-primary: #1a1a2e;
   --text-secondary: rgba(26, 26, 46, 0.85);
   --text-muted: rgba(26, 26, 46, 0.6);
