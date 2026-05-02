@@ -301,14 +301,30 @@ def search_songs():
         response.raise_for_status()
         data = response.json()
         
+        if not isinstance(data, dict):
+            return jsonify({'code': 500, 'msg': '搜索API返回格式异常'}), 500
+        
         if data.get('status') != 1:
             return jsonify({'code': 500, 'msg': '搜索失败'}), 500
         
-        search_data = data.get('data', {})
-        info = search_data.get('info', {})
-        songs = info.get('group', [])
+        songs = []
+        total = 0
         
-        if not songs:
+        search_data = data.get('data')
+        
+        if isinstance(search_data, dict):
+            total = search_data.get('total', 0)
+            info = search_data.get('info')
+            
+            if isinstance(info, dict):
+                songs = info.get('group', [])
+            elif isinstance(info, list):
+                songs = info
+        elif isinstance(search_data, list):
+            songs = search_data
+            total = len(songs)
+        
+        if not songs or not isinstance(songs, list):
             return jsonify({
                 'code': 200,
                 'msg': 'success',
@@ -320,6 +336,9 @@ def search_songs():
         
         formatted_songs = []
         for index, song in enumerate(songs):
+            if not isinstance(song, dict):
+                continue
+            
             filename = song.get('filename', '未知歌曲')
             parts = filename.split(' - ')
             song_name = parts[0] if len(parts) > 0 else filename
@@ -338,7 +357,8 @@ def search_songs():
                 'source': 'search'
             })
         
-        total = search_data.get('total', len(formatted_songs))
+        if total == 0:
+            total = len(formatted_songs)
         
         return jsonify({
             'code': 200,
