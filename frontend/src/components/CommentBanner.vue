@@ -3,8 +3,9 @@
     <div class="banner-content">
       <div class="banner-icon">💬</div>
       <div class="banner-text">
-        <span class="comment-content">{{ currentComment?.content }}</span>
-        <span class="separator">-</span>
+        <span class="comment-content">"{{ currentComment?.content }}"</span>
+        <span class="comment-username">— {{ currentComment?.username || '匿名用户' }}</span>
+        <span class="separator">|</span>
         <span class="song-info">
           <span class="song-name">{{ currentComment?.song_name }}</span>
           <span class="song-artist" v-if="currentComment?.song_sing">{{ currentComment.song_sing }}</span>
@@ -130,15 +131,19 @@ onUnmounted(() => {
 <style scoped>
 .comment-banner {
   background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
-  padding: 10px 20px;
+  padding: 14px 20px;
   cursor: pointer;
   position: relative;
   overflow: hidden;
   transition: all 0.3s ease;
+  border-radius: 16px;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 15px rgba(233, 69, 96, 0.2);
 }
 
 .comment-banner:hover {
-  background: linear-gradient(135deg, var(--accent-secondary), var(--accent-primary));
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(233, 69, 96, 0.3);
 }
 
 .comment-banner::before {
@@ -148,7 +153,7 @@ onUnmounted(() => {
   left: -100%;
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
   animation: shimmer 3s infinite;
 }
 
@@ -172,7 +177,7 @@ onUnmounted(() => {
 }
 
 .banner-icon {
-  font-size: 20px;
+  font-size: 22px;
   flex-shrink: 0;
   animation: bounce 2s infinite;
 }
@@ -190,7 +195,7 @@ onUnmounted(() => {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -199,11 +204,12 @@ onUnmounted(() => {
   color: #fff;
   font-size: 14px;
   font-weight: 500;
-  max-width: 40%;
+  max-width: 30%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   animation: fadeInUp 0.5s ease;
+  font-style: italic;
 }
 
 @keyframes fadeInUp {
@@ -217,16 +223,24 @@ onUnmounted(() => {
   }
 }
 
+.comment-username {
+  color: rgba(255,255,255,0.9);
+  font-size: 13px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
 .separator {
-  color: rgba(255,255,255,0.6);
+  color: rgba(255,255,255,0.5);
   font-size: 14px;
+  flex-shrink: 0;
 }
 
 .song-info {
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: 50%;
+  max-width: 40%;
   overflow: hidden;
 }
 
@@ -235,12 +249,12 @@ onUnmounted(() => {
   font-size: 14px;
   font-weight: 600;
   background: rgba(255,255,255,0.15);
-  padding: 2px 10px;
-  border-radius: 12px;
+  padding: 4px 12px;
+  border-radius: 14px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 200px;
+  max-width: 180px;
 }
 
 .song-artist {
@@ -259,7 +273,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 4px;
   background: rgba(255,255,255,0.1);
-  padding: 4px 10px;
+  padding: 4px 12px;
   border-radius: 12px;
 }
 
@@ -270,7 +284,8 @@ onUnmounted(() => {
 
 @media (max-width: 768px) {
   .comment-banner {
-    padding: 8px 15px;
+    padding: 10px 15px;
+    border-radius: 12px;
   }
   
   .banner-content {
@@ -278,22 +293,26 @@ onUnmounted(() => {
   }
   
   .banner-icon {
-    font-size: 16px;
+    font-size: 18px;
   }
   
   .comment-content {
     font-size: 12px;
-    max-width: 35%;
+    max-width: 25%;
+  }
+  
+  .comment-username {
+    font-size: 11px;
   }
   
   .song-info {
-    max-width: 45%;
+    max-width: 35%;
   }
   
   .song-name {
     font-size: 12px;
-    padding: 2px 8px;
-    max-width: 120px;
+    padding: 3px 10px;
+    max-width: 100px;
   }
   
   .song-artist {
