@@ -178,30 +178,37 @@ const getPlayUrlForKugou = async (hash) => {
   return null
 }
 
+const loadStandardSongs = async () => {
+  try {
+    const response = await api.get('/songs/standard')
+    if (response.data.code === 200) {
+      standardSongs.value = response.data.data
+    }
+  } catch (e) {
+    console.error('获取标准格式歌曲失败:', e)
+  }
+}
+
+const loadKugouSongs = async () => {
+  try {
+    const response = await api.get('/songs/kugou')
+    if (response.data.code === 200) {
+      kugouSongs.value = response.data.data
+    }
+  } catch (e) {
+    console.error('获取酷狗格式歌曲失败:', e)
+  }
+}
+
 const loadSongs = async () => {
   loading.value = true
   error.value = ''
   
   try {
-    const response = await api.get('/songs')
-    if (response.data.code === 200) {
-      const apiType = response.data.api_type
-      const songs = response.data.data
-      
-      if (apiType === 'kugou') {
-        kugouSongs.value = songs
-        standardSongs.value = []
-      } else {
-        standardSongs.value = songs
-        kugouSongs.value = songs.filter(s => s.type !== 'kugou')
-        const kugouFromList = songs.filter(s => s.type === 'kugou')
-        if (kugouFromList.length > 0) {
-          kugouSongs.value = kugouFromList
-        }
-      }
-    } else {
-      error.value = response.data.msg || '获取歌曲列表失败'
-    }
+    await Promise.all([
+      loadStandardSongs(),
+      loadKugouSongs()
+    ])
   } catch (e) {
     error.value = e.response?.data?.msg || '网络错误，请稍后重试'
   } finally {
@@ -357,9 +364,9 @@ const copyUrl = async () => {
 
 const loadDataForTab = () => {
   if (activeTab.value === 'kugou' && kugouSongs.value.length === 0) {
-    loadSongs()
+    loadKugouSongs()
   } else if (activeTab.value === 'standard' && standardSongs.value.length === 0) {
-    loadSongs()
+    loadStandardSongs()
   }
 }
 

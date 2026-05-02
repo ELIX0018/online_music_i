@@ -51,6 +51,7 @@ def login():
             'id': user.id,
             'username': user.username,
             'api_url': user.api_url,
+            'kugou_api_url': user.kugou_api_url,
             'server_time': server_time.isoformat(),
             'server_hour': server_time.hour
         }
@@ -72,6 +73,7 @@ def get_user():
             'id': current_user.id,
             'username': current_user.username,
             'api_url': current_user.api_url,
+            'kugou_api_url': current_user.kugou_api_url,
             'server_time': server_time.isoformat(),
             'server_hour': server_time.hour
         }
@@ -141,17 +143,25 @@ def validate_api_url(api_url):
 def update_api_url():
     data = request.get_json()
     
-    if not data or 'api_url' not in data:
+    if not data:
         return jsonify({'code': 400, 'msg': '请提供API地址'}), 400
     
-    api_url = data.get('api_url', '').strip()
+    if 'api_url' in data:
+        api_url = data.get('api_url', '').strip()
+        if api_url:
+            is_valid, message, api_type = validate_api_url(api_url)
+            if not is_valid:
+                return jsonify({'code': 400, 'msg': message}), 400
+        current_user.api_url = api_url
     
-    if api_url:
-        is_valid, message, api_type = validate_api_url(api_url)
-        if not is_valid:
-            return jsonify({'code': 400, 'msg': message}), 400
+    if 'kugou_api_url' in data:
+        kugou_api_url = data.get('kugou_api_url', '').strip()
+        if kugou_api_url:
+            is_valid, message, api_type = validate_api_url(kugou_api_url)
+            if not is_valid:
+                return jsonify({'code': 400, 'msg': message}), 400
+        current_user.kugou_api_url = kugou_api_url
     
-    current_user.api_url = api_url
     db.session.commit()
     
     return jsonify({'code': 200, 'msg': 'API地址更新成功'})

@@ -80,11 +80,24 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  async function updateApiUrl(apiUrl) {
-    const response = await api.put('/api_url', { api_url: apiUrl })
+  async function updateApiUrl(apiUrl, kugouApiUrl = null) {
+    const payload = {}
+    if (apiUrl !== undefined && apiUrl !== null) {
+      payload.api_url = apiUrl
+    }
+    if (kugouApiUrl !== undefined && kugouApiUrl !== null) {
+      payload.kugou_api_url = kugouApiUrl
+    }
+    
+    const response = await api.put('/api_url', payload)
     if (response.data.code === 200) {
       if (user.value) {
-        user.value.api_url = apiUrl
+        if (apiUrl !== undefined && apiUrl !== null) {
+          user.value.api_url = apiUrl
+        }
+        if (kugouApiUrl !== undefined && kugouApiUrl !== null) {
+          user.value.kugou_api_url = kugouApiUrl
+        }
       }
       return { success: true }
     } else {

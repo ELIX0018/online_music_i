@@ -1,9 +1,19 @@
 import requests
 import hashlib
+import re
 from flask import Blueprint, request, jsonify
 from flask_login import login_required, current_user
 
 music = Blueprint('music', __name__)
+
+def sanitize_url(url):
+    if not url:
+        return ''
+    url = str(url)
+    url = url.replace('\\/', '/')
+    url = url.replace('\\\\', '\\')
+    url = re.sub(r'\\+$', '', url)
+    return url
 
 def detect_api_format(data):
     if data.get('JS_CSS_DATE') is not None:
@@ -18,8 +28,8 @@ def format_standard_song(song):
         'song': song.get('song', '未知歌曲'),
         'alias': song.get('alias', '未知专辑'),
         'sing': song.get('sing', '未知歌手'),
-        'pic': song.get('pic', ''),
-        'url': song.get('url', ''),
+        'pic': sanitize_url(song.get('pic', '')),
+        'url': sanitize_url(song.get('url', '')),
         'type': 'standard'
     }
 
@@ -34,7 +44,7 @@ def format_kugou_song(song, index):
         'song': song.get('title') or song_name,
         'alias': song.get('extra', {}).get('intro', '未知专辑') if isinstance(song.get('extra'), dict) else '未知专辑',
         'sing': artist,
-        'pic': song.get('imgurl', ''),
+        'pic': sanitize_url(song.get('imgurl', '')),
         'url': '',
         'hash': song.get('hash', ''),
         'type': 'kugou'
@@ -92,16 +102,54 @@ def get_songs():
     except Exception as e:
         return jsonify({'code': 500, 'msg': f'处理数据失败: {str(e)}'}), 500
 
-@music.route('/songs/kugou', methods=['GET'])
+@music.route('/songs/standard', methods=['GET'])
 @login_required
-def get_kugou_songs():
+def get_standard_songs():
     api_url = current_user.api_url
     
     if not api_url:
-        return jsonify({'code': 400, 'msg': '请先配置API地址'}), 400
+        return jsonify({'code': 200, 'msg': '未配置标准格式API地址', 'data': []})
     
     try:
         response = requests.get(api_url, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+        
+        api_format = detect_api_format(data)
+        
+        if api_format == 'standard':
+            if data.get('code') != 200:
+                return jsonify({'code': 500, 'msg': data.get('msg', '获取音乐列表失败')}), 500
+            
+            songs = data.get('data', [])
+            formatted_songs = []
+            for song in songs:
+                formatted_songs.append(format_standard_song(song))
+            
+            return jsonify({
+                'code': 200,
+                'msg': 'success',
+                'data': formatted_songs,
+                'api_type': 'standard'
+            })
+        else:
+            return jsonify({'code': 200, 'msg': '当前API不是标准格式', 'data': []})
+        
+    except requests.exceptions.RequestException as e:
+        return jsonify({'code': 200, 'msg': f'请求API失败: {str(e)}', 'data': []})
+    except Exception as e:
+        return jsonify({'code': 200, 'msg': f'处理数据失败: {str(e)}', 'data': []})
+
+@music.route('/songs/kugou', methods=['GET'])
+@login_required
+def get_kugou_songs():
+    kugou_api_url = current_user.kugou_api_url
+    
+    if not kugou_api_url:
+        return jsonify({'code': 200, 'msg': '未配置酷狗格式API地址', 'data': []})
+    
+    try:
+        response = requests.get(kugou_api_url, timeout=10)
         response.raise_for_status()
         data = response.json()
         
@@ -118,9 +166,9 @@ def get_kugou_songs():
         })
         
     except requests.exceptions.RequestException as e:
-        return jsonify({'code': 500, 'msg': f'请求API失败: {str(e)}'}), 500
+        return jsonify({'code': 200, 'msg': f'请求API失败: {str(e)}', 'data': []})
     except Exception as e:
-        return jsonify({'code': 500, 'msg': f'处理数据失败: {str(e)}'}), 500
+        return jsonify({'code': 200, 'msg': f'处理数据失败: {str(e)}', 'data': []})
 
 @music.route('/song/play/<hash_value>', methods=['GET'])
 @login_required
@@ -140,8 +188,8 @@ def get_song_play_info(hash_value):
             'song': data.get('songName', '未知歌曲'),
             'alias': data.get('albumName', '未知专辑'),
             'sing': data.get('singerName', '未知歌手'),
-            'pic': data.get('imgUrl', ''),
-            'url': data.get('url', ''),
+            'pic': sanitize_url(data.get('imgUrl', '')),
+            'url': sanitize_url(data.get('url', '')),
             'hash': hash_value,
             'type': 'kugou',
             'fileSize': data.get('fileSize', 0),

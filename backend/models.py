@@ -7,6 +7,7 @@ class User(UserMixin, db.Model):
     username = db.Column(db.String(64), index=True, unique=True, nullable=False)
     password_hash = db.Column(db.String(256), nullable=False)
     api_url = db.Column(db.String(512))
+    kugou_api_url = db.Column(db.String(512))
     favorites = db.relationship('Favorite', backref='user', lazy='dynamic')
     play_history = db.relationship('PlayHistory', backref='user', lazy='dynamic')
     play_counts = db.relationship('PlayCount', backref='user', lazy='dynamic')

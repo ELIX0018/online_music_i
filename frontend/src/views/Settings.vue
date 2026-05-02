@@ -27,33 +27,62 @@
       
       <div class="setting-section">
         <h3>API 地址配置</h3>
-        <p class="description">配置音乐 API 地址，用于获取歌曲列表。系统会自动检测并识别 API 格式类型。</p>
+        <p class="description">配置音乐 API 地址，用于获取歌曲列表。系统会自动检测并识别 API 格式类型。两个 API 可以独立配置，互不影响。</p>
         
         <div class="form-group">
-          <label>当前 API 地址</label>
+          <label>📋 标准格式 API 地址</label>
           <div class="input-with-btn">
             <input 
               v-model="apiUrl" 
               type="text" 
-              placeholder="请输入 API 地址"
+              placeholder="请输入标准格式 API 地址"
             />
             <button 
-              @click="testApiConnection" 
+              @click="testStandardApiConnection" 
               class="test-btn"
-              :disabled="testing || !apiUrl.trim()"
+              :disabled="testingStandard || !apiUrl.trim()"
             >
-              {{ testing ? '测试中...' : '测试连接' }}
+              {{ testingStandard ? '测试中...' : '测试连接' }}
             </button>
           </div>
           <p class="hint">格式示例：http://example.com/api/songs</p>
         </div>
         
-        <div v-if="detectedApiType" class="api-type-info" :class="detectedApiType.type">
+        <div v-if="detectedStandardApiType" class="api-type-info" :class="detectedStandardApiType.type">
           <div class="api-type-header">
-            <span class="api-type-icon">{{ apiTypeIcon }}</span>
-            <span class="api-type-label">{{ apiTypeLabel }}</span>
+            <span class="api-type-icon">{{ standardApiTypeIcon }}</span>
+            <span class="api-type-label">{{ standardApiTypeLabel }}</span>
           </div>
-          <p class="api-type-description">{{ detectedApiType.description || detectedApiType.error || '' }}</p>
+          <p class="api-type-description">{{ detectedStandardApiType.description || detectedStandardApiType.error || '' }}</p>
+        </div>
+        
+        <div class="api-divider"></div>
+        
+        <div class="form-group">
+          <label>🎧 酷狗格式 API 地址</label>
+          <div class="input-with-btn">
+            <input 
+              v-model="kugouApiUrl" 
+              type="text" 
+              placeholder="请输入酷狗格式 API 地址"
+            />
+            <button 
+              @click="testKugouApiConnection" 
+              class="test-btn kugou-test-btn"
+              :disabled="testingKugou || !kugouApiUrl.trim()"
+            >
+              {{ testingKugou ? '测试中...' : '测试连接' }}
+            </button>
+          </div>
+          <p class="hint">格式示例：http://example.com/kugou/songs</p>
+        </div>
+        
+        <div v-if="detectedKugouApiType" class="api-type-info kugou" :class="detectedKugouApiType.type">
+          <div class="api-type-header">
+            <span class="api-type-icon">{{ kugouApiTypeIcon }}</span>
+            <span class="api-type-label">{{ kugouApiTypeLabel }}</span>
+          </div>
+          <p class="api-type-description">{{ detectedKugouApiType.description || detectedKugouApiType.error || '' }}</p>
         </div>
         
         <div class="api-format">
@@ -117,7 +146,8 @@
         <h3>账户信息</h3>
         <div class="user-info">
           <p><span>用户名：</span>{{ user?.username }}</p>
-          <p><span>当前 API 地址：</span>{{ user?.api_url || '未设置' }}</p>
+          <p><span>标准格式 API：</span>{{ user?.api_url || '未设置' }}</p>
+          <p><span>酷狗格式 API：</span>{{ user?.kugou_api_url || '未设置' }}</p>
         </div>
       </div>
     </div>
@@ -153,38 +183,59 @@ const setTheme = (mode) => {
 }
 
 const apiUrl = ref(user.value?.api_url || '')
+const kugouApiUrl = ref(user.value?.kugou_api_url || '')
 const saving = ref(false)
-const testing = ref(false)
+const testingStandard = ref(false)
+const testingKugou = ref(false)
 const message = ref('')
 const isSuccess = ref(false)
-const detectedApiType = ref(null)
+const detectedStandardApiType = ref(null)
+const detectedKugouApiType = ref(null)
 
-const apiTypeLabel = computed(() => {
-  if (!detectedApiType.value) return ''
+const getApiTypeLabel = (type) => {
   const labels = {
     'standard': '标准格式API',
     'kugou': '酷狗格式API',
     'unknown': '未知格式',
     'none': '未配置'
   }
-  return labels[detectedApiType.value.type] || '未知格式'
-})
+  return labels[type] || '未知格式'
+}
 
-const apiTypeIcon = computed(() => {
-  if (!detectedApiType.value) return ''
+const getApiTypeIcon = (type) => {
   const icons = {
     'standard': '📋',
     'kugou': '🎧',
     'unknown': '❓',
     'none': '🔒'
   }
-  return icons[detectedApiType.value.type] || '❓'
+  return icons[type] || '❓'
+}
+
+const standardApiTypeLabel = computed(() => {
+  if (!detectedStandardApiType.value) return ''
+  return getApiTypeLabel(detectedStandardApiType.value.type)
 })
 
-const testApiConnection = async () => {
-  testing.value = true
+const standardApiTypeIcon = computed(() => {
+  if (!detectedStandardApiType.value) return ''
+  return getApiTypeIcon(detectedStandardApiType.value.type)
+})
+
+const kugouApiTypeLabel = computed(() => {
+  if (!detectedKugouApiType.value) return ''
+  return getApiTypeLabel(detectedKugouApiType.value.type)
+})
+
+const kugouApiTypeIcon = computed(() => {
+  if (!detectedKugouApiType.value) return ''
+  return getApiTypeIcon(detectedKugouApiType.value.type)
+})
+
+const testStandardApiConnection = async () => {
+  testingStandard.value = true
   message.value = ''
-  detectedApiType.value = null
+  detectedStandardApiType.value = null
   
   try {
     const result = await authStore.testApiUrl(apiUrl.value)
@@ -192,7 +243,7 @@ const testApiConnection = async () => {
     isSuccess.value = result.success
     
     if (result.api_type) {
-      detectedApiType.value = {
+      detectedStandardApiType.value = {
         type: result.api_type,
         description: result.description
       }
@@ -201,7 +252,31 @@ const testApiConnection = async () => {
     message.value = '网络错误，请稍后重试'
     isSuccess.value = false
   } finally {
-    testing.value = false
+    testingStandard.value = false
+  }
+}
+
+const testKugouApiConnection = async () => {
+  testingKugou.value = true
+  message.value = ''
+  detectedKugouApiType.value = null
+  
+  try {
+    const result = await authStore.testApiUrl(kugouApiUrl.value)
+    message.value = result.message
+    isSuccess.value = result.success
+    
+    if (result.api_type) {
+      detectedKugouApiType.value = {
+        type: result.api_type,
+        description: result.description
+      }
+    }
+  } catch (e) {
+    message.value = '网络错误，请稍后重试'
+    isSuccess.value = false
+  } finally {
+    testingKugou.value = false
   }
 }
 
@@ -210,7 +285,7 @@ const saveApiUrl = async () => {
   message.value = ''
   
   try {
-    const result = await authStore.updateApiUrl(apiUrl.value)
+    const result = await authStore.updateApiUrl(apiUrl.value, kugouApiUrl.value)
     if (result.success) {
       message.value = '保存成功！'
       isSuccess.value = true
@@ -437,6 +512,25 @@ h2 {
   font-size: 13px;
   color: var(--text-muted);
   margin: 0;
+}
+
+.api-divider {
+  height: 1px;
+  background: var(--border-color);
+  margin: 25px 0;
+  position: relative;
+}
+
+.api-divider::before {
+  content: '或';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--bg-card);
+  padding: 0 15px;
+  color: var(--text-muted-light);
+  font-size: 12px;
 }
 
 .api-format {
