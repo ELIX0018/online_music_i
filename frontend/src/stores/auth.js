@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import api from '../api'
+import { useThemeStore } from './theme'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref(null)
@@ -8,11 +9,23 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isLoggedIn = computed(() => user.value !== null)
 
+  function calibrateTimeWithServer(serverData) {
+    if (serverData && serverData.server_time) {
+      const themeStore = useThemeStore()
+      themeStore.calibrateTime(serverData.server_time)
+      
+      if (themeStore.themeMode === 'auto') {
+        themeStore.updateThemeBasedOnTime()
+      }
+    }
+  }
+
   async function checkAuth() {
     try {
       const response = await api.get('/user')
       if (response.data.code === 200) {
         user.value = response.data.data
+        calibrateTimeWithServer(response.data.data)
       } else {
         user.value = null
       }
@@ -26,6 +39,7 @@ export const useAuthStore = defineStore('auth', () => {
     const response = await api.post('/login', { username, password })
     if (response.data.code === 200) {
       user.value = response.data.data
+      calibrateTimeWithServer(response.data.data)
       return { success: true }
     } else {
       return { success: false, message: response.data.msg }
