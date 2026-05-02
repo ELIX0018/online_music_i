@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
+import api from '../api'
 
 export const usePlayerStore = defineStore('player', () => {
   const currentSong = ref(null)
@@ -11,6 +12,7 @@ export const usePlayerStore = defineStore('player', () => {
   const currentTime = ref(0)
   const duration = ref(0)
   const volume = ref(0.8)
+  const isRecording = ref(false)
 
   const hasNext = computed(() => {
     if (playlist.value.length === 0) return false
@@ -28,6 +30,26 @@ export const usePlayerStore = defineStore('player', () => {
     return false
   })
 
+  async function recordPlay(song) {
+    if (!song || isRecording.value) return
+    
+    isRecording.value = true
+    try {
+      await api.post('/play', {
+        id: song.id,
+        song: song.song,
+        alias: song.alias,
+        sing: song.sing,
+        pic: song.pic,
+        url: song.url
+      })
+    } catch (e) {
+      console.error('记录播放失败:', e)
+    } finally {
+      isRecording.value = false
+    }
+  }
+
   function setPlaylist(songs, mode = 'list') {
     playlist.value = [...songs]
     playMode.value = mode
@@ -39,6 +61,7 @@ export const usePlayerStore = defineStore('player', () => {
     currentSong.value = song
     currentIndex.value = index
     isPlaying.value = true
+    recordPlay(song)
   }
 
   function togglePlay() {
@@ -63,6 +86,7 @@ export const usePlayerStore = defineStore('player', () => {
 
     currentSong.value = playlist.value[currentIndex.value]
     isPlaying.value = true
+    recordPlay(currentSong.value)
   }
 
   function playPrev() {
@@ -83,6 +107,7 @@ export const usePlayerStore = defineStore('player', () => {
 
     currentSong.value = playlist.value[currentIndex.value]
     isPlaying.value = true
+    recordPlay(currentSong.value)
   }
 
   function setLoopMode(mode) {
@@ -117,6 +142,7 @@ export const usePlayerStore = defineStore('player', () => {
       currentIndex.value = index
       currentSong.value = song
       isPlaying.value = true
+      recordPlay(song)
     }
   }
 
@@ -164,6 +190,7 @@ export const usePlayerStore = defineStore('player', () => {
     setDuration,
     setVolume,
     playFromPlaylist,
-    removeFromPlaylist
+    removeFromPlaylist,
+    recordPlay
   }
 })
