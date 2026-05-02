@@ -127,13 +127,25 @@ def get_kugou_songs():
 def get_song_play_info(hash_value):
     kugou_api_url = f'http://m.kugou.com/app/i/getSongInfo.php?cmd=playInfo&hash={hash_value}'
     
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Referer': 'https://m.kugou.com/'
+    }
+    
     try:
-        response = requests.get(kugou_api_url, timeout=10)
+        response = requests.get(kugou_api_url, headers=headers, timeout=10)
         response.raise_for_status()
         data = response.json()
         
         if data.get('status') != 1:
             return jsonify({'code': 500, 'msg': data.get('error', '获取播放信息失败')}), 500
+        
+        song_url = data.get('url', '')
+        
+        if not song_url:
+            backup_url = data.get('backup_url', [])
+            if backup_url and len(backup_url) > 0:
+                song_url = backup_url[0]
         
         song_info = {
             'id': hash_value,
@@ -141,12 +153,15 @@ def get_song_play_info(hash_value):
             'alias': data.get('albumName', '未知专辑'),
             'sing': data.get('singerName', '未知歌手'),
             'pic': data.get('imgUrl', ''),
-            'url': data.get('url', ''),
+            'url': song_url,
             'hash': hash_value,
             'type': 'kugou',
             'fileSize': data.get('fileSize', 0),
             'duration': data.get('timeLength', 0)
         }
+        
+        if not song_url:
+            return jsonify({'code': 500, 'msg': '暂无播放链接，请稍后重试'}), 500
         
         return jsonify({
             'code': 200,
