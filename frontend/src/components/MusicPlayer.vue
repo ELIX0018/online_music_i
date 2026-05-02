@@ -2,7 +2,7 @@
   <div class="music-player" :class="{ 'has-song': currentSong }">
     <div class="player-container">
       <div class="player-left">
-        <div v-if="currentSong" class="song-info-mini">
+        <div v-if="currentSong" class="song-info-mini" @click="goToPlayerPage">
           <div class="mini-cover">
             <img :src="currentSong.pic" :alt="currentSong.song" @error="handleImageError($event)" />
           </div>
@@ -76,7 +76,9 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { usePlayerStore } from '../stores/player'
+import { useRouter } from 'vue-router'
 
+const router = useRouter()
 const playerStore = usePlayerStore()
 const audioRef = ref(null)
 
@@ -119,6 +121,12 @@ const formatTime = (seconds) => {
   const mins = Math.floor(seconds / 60)
   const secs = Math.floor(seconds % 60)
   return `${mins}:${secs.toString().padStart(2, '0')}`
+}
+
+const goToPlayerPage = () => {
+  if (currentSong.value) {
+    router.push('/player')
+  }
 }
 
 const togglePlay = () => {
@@ -263,6 +271,16 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   gap: 12px;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.song-info-mini:hover {
+  transform: translateX(3px);
+}
+
+.song-info-mini:hover .mini-cover {
+  box-shadow: 0 4px 12px rgba(233, 69, 96, 0.3);
 }
 
 .mini-cover {
@@ -271,6 +289,7 @@ onUnmounted(() => {
   border-radius: 8px;
   overflow: hidden;
   flex-shrink: 0;
+  transition: box-shadow 0.2s ease;
 }
 
 .mini-cover img {
