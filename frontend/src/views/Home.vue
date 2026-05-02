@@ -1,5 +1,16 @@
 <template>
   <div class="home-page">
+    <div class="page-header">
+      <h2>{{ pageTitle }}</h2>
+      <div class="header-actions">
+        <button v-if="currentList.length > 0" @click="playAll" class="play-all-btn">
+          ▶ 播放全部
+        </button>
+      </div>
+    </div>
+    
+    <CommentBanner />
+    
     <div class="tab-navigation">
       <button 
         @click="activeTab = 'standard'" 
@@ -16,17 +27,6 @@
         🎧 酷狗列表
       </button>
     </div>
-    
-    <div class="page-header">
-      <h2>{{ pageTitle }}</h2>
-      <div class="header-actions">
-        <button v-if="currentList.length > 0" @click="playAll" class="play-all-btn">
-          ▶ 播放全部
-        </button>
-      </div>
-    </div>
-    
-    <CommentBanner />
     
     <div v-if="loading" class="loading">
       <p>加载中...</p>
