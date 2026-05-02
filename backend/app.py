@@ -28,8 +28,11 @@ def create_app(config_class=Config):
     from routes.history import history as history_blueprint
     app.register_blueprint(history_blueprint, url_prefix='/api')
     
+    from routes.comments import comments as comments_blueprint
+    app.register_blueprint(comments_blueprint, url_prefix='/api')
+    
     with app.app_context():
-        from models import User
+        from models import User, Comment, CommentLike
         db.create_all()
     
     @login_manager.user_loader

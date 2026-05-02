@@ -1,6 +1,7 @@
 <template>
   <div id="app">
-    <header class="header">
+    <CommentBanner v-if="isLoggedIn" />
+    <header class="header" :class="{ 'has-banner': isLoggedIn }">
       <div class="container">
         <h1 class="logo" @click="goHome">🎵 在线音乐</h1>
         <div v-if="isLoggedIn && showSearch" class="search-container">
@@ -22,7 +23,7 @@
         </nav>
       </div>
     </header>
-    <main class="main-content">
+    <main class="main-content" :class="{ 'has-banner': isLoggedIn }">
       <router-view />
     </main>
     <MusicPlayer v-if="isLoggedIn" />
@@ -37,6 +38,7 @@ import { useAuthStore } from './stores/auth'
 import { useThemeStore } from './stores/theme'
 import MusicPlayer from './components/MusicPlayer.vue'
 import LyricFloat from './components/LyricFloat.vue'
+import CommentBanner from './components/CommentBanner.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -157,6 +159,16 @@ body {
   transition: background 0.3s ease;
 }
 
+.header.has-banner {
+  top: 44px;
+}
+
+@media (max-width: 768px) {
+  .header.has-banner {
+    top: 40px;
+  }
+}
+
 .container {
   max-width: 1200px;
   margin: 0 auto;
@@ -259,5 +271,15 @@ nav {
   flex: 1;
   padding-top: 80px;
   padding-bottom: 120px;
+}
+
+.main-content.has-banner {
+  padding-top: 124px;
+}
+
+@media (max-width: 768px) {
+  .main-content.has-banner {
+    padding-top: 120px;
+  }
 }
 </style>
