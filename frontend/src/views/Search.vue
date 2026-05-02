@@ -364,11 +364,15 @@ const copyUrl = async () => {
   }
 }
 
-watch(() => route.query, (query) => {
-  const keyword = query.keyword || ''
-  if (keyword && keyword !== searchKeyword.value) {
+watch(() => route.query.keyword, (newKeyword, oldKeyword) => {
+  const keyword = newKeyword || ''
+  if (keyword && keyword !== oldKeyword) {
     searchKeyword.value = keyword
     searchSongs(keyword, 1)
+  } else if (!keyword && oldKeyword) {
+    searchKeyword.value = ''
+    searchResults.value = []
+    total.value = 0
   }
 }, { immediate: true })
 
