@@ -22,6 +22,13 @@
       >
         🏆 听歌排行
       </button>
+      <button 
+        @click="activeTab = 'searchRanking'" 
+        class="tab-btn"
+        :class="{ active: activeTab === 'searchRanking' }"
+      >
+        🔍 搜索排行
+      </button>
     </div>
     
     <div class="page-header">
@@ -44,6 +51,13 @@
         <button 
           v-else-if="activeTab === 'ranking' && rankingList.length > 0" 
           @click="playAllRanking" 
+          class="play-all-btn"
+        >
+          ▶ 播放全部
+        </button>
+        <button 
+          v-else-if="activeTab === 'searchRanking' && searchRankingList.length > 0" 
+          @click="playAllSearchRanking" 
           class="play-all-btn"
         >
           ▶ 播放全部
@@ -79,18 +93,18 @@
             <h3 class="song-name">{{ song.song }}</h3>
             <p class="song-album">{{ song.alias }}</p>
             <p class="song-artist">{{ song.sing }}</p>
-            <span v-if="activeTab === 'ranking' && song.play_count" class="play-count-badge">
+            <span v-if="(activeTab === 'ranking' || activeTab === 'searchRanking') && song.play_count" class="play-count-badge">
               🔊 播放 {{ song.play_count }} 次
             </span>
           </div>
         </div>
         <div class="song-actions">
           <button 
-            v-if="activeTab === 'history' || activeTab === 'ranking'"
+            v-if="activeTab === 'history' || activeTab === 'ranking' || activeTab === 'searchRanking'"
             @click.stop="toggleFavoriteFromSong(song)" 
             class="favorite-btn"
             :class="{ 'is-favorite': isInFavorites(song) }"
-            :disabled="favLoadingIds.includes(getSongId(song))"
+            :disabled="favLoadingIds.includes(getSongId(song)) || (song.hash && favLoadingIds.includes(song.hash))"
           >
             {{ isInFavorites(song) ? '❤️' : '🤍' }}
           </button>
@@ -167,6 +181,7 @@ const activeTab = ref('favorites')
 const favorites = ref([])
 const historyList = ref([])
 const rankingList = ref([])
+const searchRankingList = ref([])
 const loading = ref(false)
 const removingId = ref(null)
 const favLoadingIds = ref([])
@@ -185,6 +200,7 @@ const pageTitle = computed(() => {
     case 'favorites': return '❤️ 收藏夹'
     case 'history': return '📜 听歌历史'
     case 'ranking': return '🏆 听歌排行'
+    case 'searchRanking': return '🔍 搜索排行'
     default: return '收藏夹'
   }
 })
@@ -194,6 +210,7 @@ const emptyMessage = computed(() => {
     case 'favorites': return '暂无收藏'
     case 'history': return '暂无听歌历史'
     case 'ranking': return '暂无听歌排行'
+    case 'searchRanking': return '暂无搜索排行'
     default: return '暂无数据'
   }
 })
@@ -203,6 +220,7 @@ const emptyHint = computed(() => {
     case 'favorites': return '去首页发现喜欢的歌曲吧'
     case 'history': return '快去播放一些歌曲吧'
     case 'ranking': return '快去播放一些歌曲吧'
+    case 'searchRanking': return '快去搜索并播放一些歌曲吧'
     default: return ''
   }
 })
@@ -212,6 +230,7 @@ const currentList = computed(() => {
     case 'favorites': return favorites.value
     case 'history': return historyList.value
     case 'ranking': return rankingList.value
+    case 'searchRanking': return searchRankingList.value
     default: return favorites.value
   }
 })
@@ -234,12 +253,19 @@ const normalizeSong = (song) => {
 const isCurrentSong = (song) => {
   if (!currentSong.value) return false
   const songId = getSongId(song)
-  return currentSong.value.id === songId || currentSong.value.song_id === songId
+  const songHash = song.song_hash || song.hash
+  const currentSongHash = currentSong.value.song_hash || currentSong.value.hash
+  return (
+    currentSong.value.id === songId || 
+    currentSong.value.song_id === songId ||
+    (songHash && currentSongHash && songHash === currentSongHash)
+  )
 }
 
 const isInFavorites = (song) => {
   const songId = getSongId(song)
-  return favoriteIds.value.includes(songId)
+  const songHash = song.song_hash || song.hash
+  return favoriteIds.value.includes(songId) || (songHash && favoriteIds.value.includes(songHash))
 }
 
 const loadFavorites = async () => {
@@ -280,7 +306,50 @@ const loadRanking = async () => {
   }
 }
 
-const playSongFromList = (song, index) => {
+const loadSearchRanking = async () => {
+  try {
+    const response = await api.get('/search/ranking')
+    if (response.data.code === 200) {
+      searchRankingList.value = response.data.data
+    }
+  } catch (e) {
+    console.error('加载搜索排行失败:', e)
+  }
+}
+
+const getPlayUrlForKugou = async (hash) => {
+  if (!hash) return null
+  try {
+    const response = await api.get(`/song/play/${hash}`)
+    if (response.data.code === 200) {
+      return response.data.data
+    }
+  } catch (e) {
+    console.error('获取酷狗播放链接失败:', e)
+  }
+  return null
+}
+
+const playSongFromList = async (song, index) => {
+  const songHash = song.song_hash || song.hash
+  const isKugouType = song.type === 'kugou' || (songHash && !song.url)
+  
+  if (isKugouType && songHash && !song.url) {
+    const songInfo = await getPlayUrlForKugou(songHash)
+    if (songInfo) {
+      song.url = songInfo.url
+      song.song = songInfo.song || song.song
+      song.alias = songInfo.alias || song.alias
+      song.sing = songInfo.sing || song.sing
+      song.pic = songInfo.pic || song.pic
+    }
+  }
+  
+  if (!song.url) {
+    console.error('无法获取播放链接')
+    return
+  }
+  
   const normalizedList = currentList.value.map(normalizeSong)
   const normalizedSong = normalizeSong(song)
   
@@ -316,6 +385,33 @@ const playAllRanking = () => {
   }
 }
 
+const playAllSearchRanking = async () => {
+  if (searchRankingList.value.length > 0) {
+    const firstSong = searchRankingList.value[0]
+    const songHash = firstSong.song_hash || firstSong.hash
+    
+    if (songHash && !firstSong.url) {
+      const songInfo = await getPlayUrlForKugou(songHash)
+      if (songInfo) {
+        firstSong.url = songInfo.url
+        firstSong.song = songInfo.song || firstSong.song
+        firstSong.alias = songInfo.alias || firstSong.alias
+        firstSong.sing = songInfo.sing || firstSong.sing
+        firstSong.pic = songInfo.pic || firstSong.pic
+      }
+    }
+    
+    if (!firstSong.url) {
+      console.error('无法获取播放链接')
+      return
+    }
+    
+    const normalizedList = searchRankingList.value.map(normalizeSong)
+    playerStore.setPlaylist(normalizedList, 'searchRanking')
+    playerStore.playSong(normalizedList[0], 0)
+  }
+}
+
 const removeFavorite = async (song) => {
   if (removingId.value === song.song_id) return
   
@@ -338,24 +434,35 @@ const removeFavorite = async (song) => {
 
 const toggleFavoriteFromSong = async (song) => {
   const songId = getSongId(song)
-  if (favLoadingIds.value.includes(songId)) return
+  const songHash = song.song_hash || song.hash
+  const idOrHash = songHash || songId
   
-  const isFav = favoriteIds.value.includes(songId)
-  favLoadingIds.value.push(songId)
+  if (favLoadingIds.value.includes(idOrHash)) return
+  
+  const isFav = favoriteIds.value.includes(songId) || (songHash && favoriteIds.value.includes(songHash))
+  favLoadingIds.value.push(idOrHash)
   
   try {
     if (isFav) {
-      await api.delete(`/favorites/${songId}`)
-      favoriteIds.value = favoriteIds.value.filter(id => id !== songId)
-      favorites.value = favorites.value.filter(f => f.song_id !== songId)
+      await api.delete(`/favorites/${idOrHash}`)
+      favoriteIds.value = favoriteIds.value.filter(id => id !== songId && id !== songHash)
+      favorites.value = favorites.value.filter(f => f.song_id !== songId && f.song_id !== songHash)
     } else {
-      await api.post('/favorites', normalizeSong(song))
-      favoriteIds.value.push(songId)
+      const favSong = {
+        id: idOrHash,
+        song: song.song,
+        alias: song.alias,
+        sing: song.sing,
+        pic: song.pic,
+        url: song.url
+      }
+      await api.post('/favorites', favSong)
+      favoriteIds.value.push(idOrHash)
     }
   } catch (e) {
     console.error('收藏操作失败:', e)
   } finally {
-    favLoadingIds.value = favLoadingIds.value.filter(id => id !== songId)
+    favLoadingIds.value = favLoadingIds.value.filter(id => id !== idOrHash)
   }
 }
 
@@ -422,6 +529,9 @@ const loadDataForTab = () => {
     case 'ranking':
       loadRanking()
       break
+    case 'searchRanking':
+      loadSearchRanking()
+      break
   }
 }
 
@@ -433,6 +543,7 @@ onMounted(() => {
   loadFavorites()
   loadHistory()
   loadRanking()
+  loadSearchRanking()
 })
 </script>
 

@@ -10,6 +10,7 @@ class User(UserMixin, db.Model):
     favorites = db.relationship('Favorite', backref='user', lazy='dynamic')
     play_history = db.relationship('PlayHistory', backref='user', lazy='dynamic')
     play_counts = db.relationship('PlayCount', backref='user', lazy='dynamic')
+    search_play_counts = db.relationship('SearchPlayCount', backref='user', lazy='dynamic')
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
 class Favorite(db.Model):
@@ -47,3 +48,17 @@ class PlayCount(db.Model):
     last_played_at = db.Column(db.DateTime, default=datetime.utcnow)
     
     __table_args__ = (db.UniqueConstraint('user_id', 'song_id', name='_user_song_uc'),)
+
+class SearchPlayCount(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    song_hash = db.Column(db.String(64), nullable=False)
+    song_name = db.Column(db.String(256), nullable=False)
+    song_alias = db.Column(db.String(256))
+    song_sing = db.Column(db.String(256))
+    song_pic = db.Column(db.String(512))
+    song_url = db.Column(db.String(512))
+    play_count = db.Column(db.Integer, default=1)
+    last_played_at = db.Column(db.DateTime, default=datetime.utcnow)
+    
+    __table_args__ = (db.UniqueConstraint('user_id', 'song_hash', name='_user_search_song_uc'),)

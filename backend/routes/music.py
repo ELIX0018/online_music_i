@@ -281,3 +281,168 @@ def get_api_description(api_type):
         'none': '未配置API地址'
     }
     return descriptions.get(api_type, '未知格式API')
+
+@music.route('/search', methods=['GET'])
+@login_required
+def search_songs():
+    keyword = request.args.get('keyword', '').strip()
+    page = request.args.get('page', 1, type=int)
+    pagesize = request.args.get('pagesize', 20, type=int)
+    
+    if not keyword:
+        return jsonify({'code': 400, 'msg': '请输入搜索关键词'}), 400
+    
+    try:
+        import urllib.parse
+        encoded_keyword = urllib.parse.quote(keyword)
+        search_url = f'http://mobilecdn.kugou.com/api/v3/search/song?format=json&keyword={encoded_keyword}&page={page}&pagesize={pagesize}&showtype=1'
+        
+        response = requests.get(search_url, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+        
+        if data.get('status') != 1:
+            return jsonify({'code': 500, 'msg': '搜索失败'}), 500
+        
+        search_data = data.get('data', {})
+        info = search_data.get('info', {})
+        songs = info.get('group', [])
+        
+        if not songs:
+            return jsonify({
+                'code': 200,
+                'msg': 'success',
+                'data': [],
+                'total': 0,
+                'page': page,
+                'pagesize': pagesize
+            })
+        
+        formatted_songs = []
+        for index, song in enumerate(songs):
+            filename = song.get('filename', '未知歌曲')
+            parts = filename.split(' - ')
+            song_name = parts[0] if len(parts) > 0 else filename
+            artist = parts[1] if len(parts) > 1 else '未知歌手'
+            
+            formatted_songs.append({
+                'id': song.get('hash') or f'search_{index}',
+                'song': song.get('songname') or song_name,
+                'alias': '未知专辑',
+                'sing': artist,
+                'pic': '',
+                'url': '',
+                'hash': song.get('hash', ''),
+                'filename': filename,
+                'type': 'kugou',
+                'source': 'search'
+            })
+        
+        total = search_data.get('total', len(formatted_songs))
+        
+        return jsonify({
+            'code': 200,
+            'msg': 'success',
+            'data': formatted_songs,
+            'total': total,
+            'page': page,
+            'pagesize': pagesize
+        })
+        
+    except requests.exceptions.RequestException as e:
+        return jsonify({'code': 500, 'msg': f'搜索请求失败: {str(e)}'}), 500
+    except Exception as e:
+        return jsonify({'code': 500, 'msg': f'处理搜索数据失败: {str(e)}'}), 500
+
+@music.route('/search/play', methods=['POST'])
+@login_required
+def record_search_play():
+    from datetime import datetime
+    from models import SearchPlayCount
+    from extensions import db
+    
+    data = request.get_json()
+    
+    if not data or not data.get('hash'):
+        return jsonify({'code': 400, 'msg': '请提供歌曲hash'}), 400
+    
+    song_hash = data.get('hash')
+    song_name = data.get('song', '未知歌曲')
+    song_alias = data.get('alias', '')
+    song_sing = data.get('sing', '')
+    song_pic = data.get('pic', '')
+    song_url = data.get('url', '')
+    
+    try:
+        search_play_count = SearchPlayCount.query.filter_by(
+            user_id=current_user.id,
+            song_hash=song_hash
+        ).first()
+        
+        if search_play_count:
+            search_play_count.play_count += 1
+            search_play_count.last_played_at = datetime.utcnow()
+            search_play_count.song_name = song_name
+            search_play_count.song_alias = song_alias
+            search_play_count.song_sing = song_sing
+            search_play_count.song_pic = song_pic
+            search_play_count.song_url = song_url
+        else:
+            search_play_count = SearchPlayCount(
+                user_id=current_user.id,
+                song_hash=song_hash,
+                song_name=song_name,
+                song_alias=song_alias,
+                song_sing=song_sing,
+                song_pic=song_pic,
+                song_url=song_url
+            )
+            db.session.add(search_play_count)
+        
+        db.session.commit()
+        
+        return jsonify({
+            'code': 200,
+            'msg': '搜索播放记录已更新'
+        })
+        
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'code': 500, 'msg': f'记录搜索播放失败: {str(e)}'}), 500
+
+@music.route('/search/ranking', methods=['GET'])
+@login_required
+def get_search_ranking():
+    from models import SearchPlayCount
+    
+    try:
+        limit = request.args.get('limit', 100, type=int)
+        
+        search_play_counts = SearchPlayCount.query.filter_by(
+            user_id=current_user.id
+        ).order_by(SearchPlayCount.play_count.desc(), SearchPlayCount.last_played_at.desc()).limit(limit).all()
+        
+        formatted_ranking = []
+        for item in search_play_counts:
+            formatted_ranking.append({
+                'id': item.id,
+                'song_hash': item.song_hash,
+                'song': item.song_name,
+                'alias': item.song_alias,
+                'sing': item.song_sing,
+                'pic': item.song_pic,
+                'url': item.song_url,
+                'hash': item.song_hash,
+                'type': 'kugou',
+                'play_count': item.play_count,
+                'last_played_at': item.last_played_at.isoformat() if item.last_played_at else None
+            })
+        
+        return jsonify({
+            'code': 200,
+            'msg': 'success',
+            'data': formatted_ranking
+        })
+        
+    except Exception as e:
+        return jsonify({'code': 500, 'msg': f'获取搜索排行失败: {str(e)}'}), 500

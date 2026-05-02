@@ -3,6 +3,16 @@
     <header class="header">
       <div class="container">
         <h1 class="logo" @click="goHome">🎵 在线音乐</h1>
+        <div v-if="isLoggedIn && showSearch" class="search-container">
+          <input 
+            v-model="searchKeyword" 
+            type="text" 
+            placeholder="🔍 搜索音乐..."
+            class="search-input"
+            @keyup.enter="handleSearch"
+          />
+          <button @click="handleSearch" class="search-btn">搜索</button>
+        </div>
         <nav v-if="isLoggedIn">
           <router-link to="/" class="nav-link">首页</router-link>
           <router-link to="/favorites" class="nav-link">收藏夹</router-link>
@@ -21,19 +31,27 @@
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from './stores/auth'
 import { useThemeStore } from './stores/theme'
 import MusicPlayer from './components/MusicPlayer.vue'
 import LyricFloat from './components/LyricFloat.vue'
 
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 const themeStore = useThemeStore()
 
 const isLoggedIn = computed(() => authStore.isLoggedIn)
 const isDark = computed(() => themeStore.isDark)
+const user = computed(() => authStore.user)
+
+const showSearch = computed(() => {
+  return user.value?.api_url && user.value.api_url.trim() !== ''
+})
+
+const searchKeyword = ref('')
 
 const goHome = () => {
   if (isLoggedIn.value) {
@@ -45,6 +63,22 @@ const logout = async () => {
   await authStore.logout()
   router.push('/login')
 }
+
+const handleSearch = () => {
+  const keyword = searchKeyword.value.trim()
+  if (keyword) {
+    router.push({
+      path: '/search',
+      query: { keyword: keyword }
+    })
+  }
+}
+
+watch(() => route.query, (query) => {
+  if (route.path === '/search' && query.keyword) {
+    searchKeyword.value = query.keyword
+  }
+}, { immediate: true })
 
 onMounted(() => {
   authStore.checkAuth()
@@ -174,6 +208,51 @@ nav {
 
 .logout-btn:hover {
   background: var(--accent-secondary);
+}
+
+.search-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 20px;
+}
+
+.search-input {
+  padding: 8px 16px;
+  border: 1px solid var(--input-border);
+  border-radius: 20px;
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font-size: 14px;
+  width: 200px;
+  transition: all 0.3s ease;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  background: var(--bg-card-hover);
+  width: 250px;
+}
+
+.search-input::placeholder {
+  color: var(--text-muted-light);
+}
+
+.search-btn {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 20px;
+  background: var(--accent-primary);
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.search-btn:hover {
+  background: var(--accent-secondary);
+  transform: translateY(-1px);
 }
 
 .main-content {
