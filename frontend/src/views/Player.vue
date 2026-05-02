@@ -76,6 +76,8 @@
             </div>
           </div>
         </div>
+        
+        <CommentSection :song="currentSong" />
       </div>
     </div>
     
@@ -94,6 +96,7 @@
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { usePlayerStore } from '../stores/player'
 import { useRouter } from 'vue-router'
+import CommentSection from '../components/CommentSection.vue'
 
 const router = useRouter()
 const playerStore = usePlayerStore()
