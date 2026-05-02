@@ -1,9 +1,26 @@
 <template>
   <div class="home-page">
+    <div class="tab-navigation">
+      <button 
+        @click="activeTab = 'standard'" 
+        class="tab-btn"
+        :class="{ active: activeTab === 'standard' }"
+      >
+        🎵 标准列表
+      </button>
+      <button 
+        @click="activeTab = 'kugou'" 
+        class="tab-btn"
+        :class="{ active: activeTab === 'kugou' }"
+      >
+        🎧 酷狗列表
+      </button>
+    </div>
+    
     <div class="page-header">
-      <h2>🎵 歌曲列表</h2>
+      <h2>{{ pageTitle }}</h2>
       <div class="header-actions">
-        <button v-if="songs.length > 0" @click="playAll" class="play-all-btn">
+        <button v-if="currentList.length > 0" @click="playAll" class="play-all-btn">
           ▶ 播放全部
         </button>
       </div>
@@ -18,14 +35,14 @@
       <button @click="loadSongs" class="retry-btn">重新加载</button>
     </div>
     
-    <div v-else-if="songs.length === 0" class="empty">
+    <div v-else-if="currentList.length === 0" class="empty">
       <p>暂无歌曲</p>
-      <p class="hint">请先在设置中配置 API 地址</p>
+      <p class="hint">{{ activeTab === 'kugou' ? '请先在设置中配置酷狗格式的API地址' : '请先在设置中配置API地址' }}</p>
     </div>
     
     <div v-else class="song-list">
       <div 
-        v-for="(song, index) in songs" 
+        v-for="(song, index) in currentList" 
         :key="song.id" 
         class="song-item"
         :class="{ active: currentSong?.id === song.id }"
@@ -42,6 +59,9 @@
             <h3 class="song-name">{{ song.song }}</h3>
             <p class="song-album">{{ song.alias }}</p>
             <p class="song-artist">{{ song.sing }}</p>
+            <span v-if="song.type === 'kugou'" class="kugou-badge">
+              🔗 需获取播放链接
+            </span>
           </div>
         </div>
         <div class="song-actions">
@@ -83,11 +103,12 @@
         <div class="share-section">
           <h4>音乐链接</h4>
           <div class="share-url-container">
-            <div class="share-url-input">{{ shareSong.url }}</div>
+            <div class="share-url-input">{{ shareSong.url || '暂无可分享链接' }}</div>
             <button 
               @click="copyUrl" 
               class="share-copy-btn"
               :class="{ 'copied': isCopied }"
+              :disabled="!shareSong.url"
             >
               {{ isCopied ? '已复制' : '复制' }}
             </button>
@@ -114,7 +135,9 @@ import { usePlayerStore } from '../stores/player'
 import api from '../api'
 
 const playerStore = usePlayerStore()
-const songs = ref([])
+const activeTab = ref('standard')
+const standardSongs = ref([])
+const kugouSongs = ref([])
 const loading = ref(false)
 const error = ref('')
 const favoriteIds = ref([])
@@ -128,6 +151,33 @@ const isCopied = ref(false)
 const currentSong = computed(() => playerStore.currentSong)
 const isPlaying = computed(() => playerStore.isPlaying)
 
+const pageTitle = computed(() => {
+  switch (activeTab.value) {
+    case 'kugou': return '🎧 酷狗音乐列表'
+    default: return '🎵 标准歌曲列表'
+  }
+})
+
+const currentList = computed(() => {
+  switch (activeTab.value) {
+    case 'kugou': return kugouSongs.value
+    default: return standardSongs.value
+  }
+})
+
+const getPlayUrlForKugou = async (hash) => {
+  if (!hash) return null
+  try {
+    const response = await api.get(`/song/play/${hash}`)
+    if (response.data.code === 200) {
+      return response.data.data
+    }
+  } catch (e) {
+    console.error('获取酷狗播放链接失败:', e)
+  }
+  return null
+}
+
 const loadSongs = async () => {
   loading.value = true
   error.value = ''
@@ -135,7 +185,20 @@ const loadSongs = async () => {
   try {
     const response = await api.get('/songs')
     if (response.data.code === 200) {
-      songs.value = response.data.data
+      const apiType = response.data.api_type
+      const songs = response.data.data
+      
+      if (apiType === 'kugou') {
+        kugouSongs.value = songs
+        standardSongs.value = []
+      } else {
+        standardSongs.value = songs
+        kugouSongs.value = songs.filter(s => s.type !== 'kugou')
+        const kugouFromList = songs.filter(s => s.type === 'kugou')
+        if (kugouFromList.length > 0) {
+          kugouSongs.value = kugouFromList
+        }
+      }
     } else {
       error.value = response.data.msg || '获取歌曲列表失败'
     }
@@ -157,9 +220,25 @@ const loadFavorites = async () => {
   }
 }
 
-const playSong = (song, index) => {
-  if (playerStore.playMode !== 'list' || playerStore.playlist !== songs.value) {
-    playerStore.setPlaylist(songs.value, 'list')
+const playSong = async (song, index) => {
+  if (song.type === 'kugou' && song.hash && !song.url) {
+    const songInfo = await getPlayUrlForKugou(song.hash)
+    if (songInfo) {
+      song.url = songInfo.url
+      song.song = songInfo.song || song.song
+      song.alias = songInfo.alias || song.alias
+      song.sing = songInfo.sing || song.sing
+      song.pic = songInfo.pic || song.pic
+    }
+  }
+  
+  if (!song.url) {
+    error.value = '无法获取播放链接，请稍后重试'
+    return
+  }
+  
+  if (playerStore.playMode !== 'list' || playerStore.playlist !== currentList.value) {
+    playerStore.setPlaylist(currentList.value, 'list')
   }
   
   if (currentSong.value?.id === song.id) {
@@ -169,10 +248,28 @@ const playSong = (song, index) => {
   }
 }
 
-const playAll = () => {
-  if (songs.value.length > 0) {
-    playerStore.setPlaylist(songs.value, 'list')
-    playerStore.playSong(songs.value[0], 0)
+const playAll = async () => {
+  if (currentList.value.length > 0) {
+    const firstSong = currentList.value[0]
+    
+    if (firstSong.type === 'kugou' && firstSong.hash && !firstSong.url) {
+      const songInfo = await getPlayUrlForKugou(firstSong.hash)
+      if (songInfo) {
+        firstSong.url = songInfo.url
+        firstSong.song = songInfo.song || firstSong.song
+        firstSong.alias = songInfo.alias || firstSong.alias
+        firstSong.sing = songInfo.sing || firstSong.sing
+        firstSong.pic = songInfo.pic || firstSong.pic
+      }
+    }
+    
+    if (!firstSong.url) {
+      error.value = '无法获取播放链接，请稍后重试'
+      return
+    }
+    
+    playerStore.setPlaylist(currentList.value, 'list')
+    playerStore.playSong(firstSong, 0)
   }
 }
 
@@ -207,10 +304,19 @@ const openShare = async (song) => {
   qrLoading.value = true
   isCopied.value = false
   
+  if (song.type === 'kugou' && song.hash && !song.url) {
+    const songInfo = await getPlayUrlForKugou(song.hash)
+    if (songInfo) {
+      shareSong.value = { ...song, ...songInfo }
+    }
+  }
+  
   try {
-    const response = await api.post('/share/qrcode', { url: song.url })
-    if (response.data.code === 200) {
-      qrCode.value = response.data.data.qrcode
+    if (shareSong.value.url) {
+      const response = await api.post('/share/qrcode', { url: shareSong.value.url })
+      if (response.data.code === 200) {
+        qrCode.value = response.data.data.qrcode
+      }
     }
   } catch (e) {
     console.error('生成二维码失败:', e)
@@ -226,7 +332,7 @@ const closeShare = () => {
 }
 
 const copyUrl = async () => {
-  if (!shareSong.value) return
+  if (!shareSong.value?.url) return
   
   try {
     await navigator.clipboard.writeText(shareSong.value.url)
@@ -249,6 +355,18 @@ const copyUrl = async () => {
   }
 }
 
+const loadDataForTab = () => {
+  if (activeTab.value === 'kugou' && kugouSongs.value.length === 0) {
+    loadSongs()
+  } else if (activeTab.value === 'standard' && standardSongs.value.length === 0) {
+    loadSongs()
+  }
+}
+
+watch(activeTab, () => {
+  loadDataForTab()
+})
+
 onMounted(() => {
   loadSongs()
   loadFavorites()
@@ -256,7 +374,11 @@ onMounted(() => {
 
 watch(playerStore.playlist, (newList) => {
   if (playerStore.playMode === 'list') {
-    songs.value = [...newList]
+    if (activeTab.value === 'kugou') {
+      kugouSongs.value = [...newList]
+    } else {
+      standardSongs.value = [...newList]
+    }
   }
 }, { deep: true })
 </script>
@@ -266,6 +388,38 @@ watch(playerStore.playlist, (newList) => {
   padding: 40px 20px;
   max-width: 1000px;
   margin: 0 auto;
+}
+
+.tab-navigation {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 30px;
+  background: var(--bg-card);
+  padding: 8px;
+  border-radius: 15px;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.tab-btn:hover:not(.active) {
+  background: var(--bg-card-hover);
+}
+
+.tab-btn.active {
+  background: var(--accent-gradient);
+  color: #fff;
+  box-shadow: 0 4px 15px rgba(233, 69, 96, 0.3);
 }
 
 .page-header {
@@ -426,6 +580,19 @@ watch(playerStore.playlist, (newList) => {
 .song-artist {
   font-size: 12px;
   color: var(--text-muted-light);
+}
+
+.kugou-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: var(--accent-light);
+  border-radius: 12px;
+  font-size: 11px;
+  color: var(--accent-primary);
+  margin-top: 3px;
+  width: fit-content;
 }
 
 .song-actions {
@@ -625,9 +792,14 @@ watch(playerStore.playlist, (newList) => {
   white-space: nowrap;
 }
 
-.share-copy-btn:hover {
+.share-copy-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   box-shadow: 0 5px 15px rgba(233, 69, 96, 0.3);
+}
+
+.share-copy-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .share-copy-btn.copied {
@@ -663,7 +835,11 @@ watch(playerStore.playlist, (newList) => {
   text-align: center;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 600px) {
+  .tab-navigation {
+    flex-direction: column;
+  }
+  
   .share-modal {
     padding: 20px;
   }
