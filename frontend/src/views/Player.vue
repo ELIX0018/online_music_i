@@ -231,16 +231,7 @@ watch(currentLyricIndex, () => {
 }
 
 .player-background {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-size: cover;
-  background-position: center;
-  filter: blur(60px) brightness(0.25);
-  z-index: 0;
-  opacity: 0.8;
+  display: none;
 }
 
 .player-content {
@@ -252,17 +243,17 @@ watch(currentLyricIndex, () => {
 
 .cover-section {
   position: relative;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
   flex-shrink: 0;
 }
 
 .cover-wrapper {
-  width: 180px;
-  height: 180px;
+  width: 160px;
+  height: 160px;
   border-radius: 50%;
   overflow: hidden;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
-  border: 6px solid var(--bg-card);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+  border: 4px solid var(--bg-card);
   position: relative;
 }
 
@@ -287,39 +278,39 @@ watch(currentLyricIndex, () => {
 
 .song-info-section {
   text-align: center;
-  margin-bottom: 16px;
+  margin-bottom: 10px;
   flex-shrink: 0;
 }
 
 .song-name {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
   color: var(--text-primary);
-  margin-bottom: 6px;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+  margin-bottom: 4px;
+  text-shadow: none;
 }
 
 .song-artist {
-  font-size: 16px;
+  font-size: 14px;
   color: var(--text-secondary);
   margin-bottom: 2px;
 }
 
 .song-album {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 
 .lyrics-section {
   width: 100%;
   max-width: 500px;
-  height: 160px;
+  height: 120px;
   overflow: hidden;
   position: relative;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
   flex-shrink: 0;
   background: var(--bg-card);
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid var(--border-color);
   backdrop-filter: blur(10px);
 }
@@ -349,29 +340,29 @@ watch(currentLyricIndex, () => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 15px 0;
-  gap: 12px;
+  padding: 8px 0;
+  gap: 8px;
 }
 
 .lyric-line {
-  font-size: 18px;
+  font-size: 16px;
   text-align: center;
   transition: all 0.3s ease;
-  padding: 6px 16px;
-  border-radius: 8px;
-  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 6px;
+  min-height: 28px;
   line-height: 1.4;
 }
 
 .lyric-line.prev,
 .lyric-line.next {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--text-muted);
   opacity: 0.5;
 }
 
 .lyric-line.current {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 600;
   color: var(--accent-primary);
   background: var(--accent-light);
@@ -383,7 +374,7 @@ watch(currentLyricIndex, () => {
   max-width: 500px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   flex-shrink: 0;
 }
 
@@ -597,55 +588,64 @@ watch(currentLyricIndex, () => {
   }
   
   .cover-wrapper {
-    width: 140px;
-    height: 140px;
-    border-width: 4px;
+    width: 130px;
+    height: 130px;
+    border-width: 3px;
   }
   
   .cover-section {
-    margin-bottom: 16px;
+    margin-bottom: 10px;
   }
   
   .song-name {
-    font-size: 18px;
+    font-size: 17px;
   }
   
   .song-artist {
-    font-size: 14px;
+    font-size: 13px;
   }
   
   .song-album {
-    font-size: 12px;
+    font-size: 11px;
   }
   
   .lyrics-section {
-    height: 140px;
-    margin-bottom: 12px;
+    height: 110px;
+    margin-bottom: 10px;
+  }
+  
+  .lyrics-list {
+    padding: 6px 0;
+    gap: 6px;
   }
   
   .lyric-line {
-    font-size: 16px;
-    padding: 4px 12px;
+    font-size: 14px;
+    padding: 3px 10px;
   }
   
   .lyric-line.current {
-    font-size: 18px;
+    font-size: 16px;
   }
   
   .lyric-line.prev,
   .lyric-line.next {
-    font-size: 13px;
+    font-size: 12px;
+  }
+  
+  .controls-section {
+    gap: 10px;
   }
   
   .play-btn {
-    width: 60px;
-    height: 60px;
-    font-size: 28px;
+    width: 56px;
+    height: 56px;
+    font-size: 26px;
   }
   
   .extra-controls {
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
   }
 }
 </style>
