@@ -6,6 +6,7 @@
         <nav v-if="isLoggedIn">
           <router-link to="/" class="nav-link">首页</router-link>
           <router-link to="/favorites" class="nav-link">收藏夹</router-link>
+          <router-link to="/player" class="nav-link">播放</router-link>
           <router-link to="/settings" class="nav-link">设置</router-link>
           <button @click="logout" class="logout-btn">退出</button>
         </nav>
@@ -15,6 +16,7 @@
       <router-view />
     </main>
     <MusicPlayer v-if="isLoggedIn" />
+    <LyricFloat v-if="isLoggedIn" />
   </div>
 </template>
 
@@ -24,6 +26,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
 import { useThemeStore } from './stores/theme'
 import MusicPlayer from './components/MusicPlayer.vue'
+import LyricFloat from './components/LyricFloat.vue'
 
 const router = useRouter()
 const authStore = useAuthStore()

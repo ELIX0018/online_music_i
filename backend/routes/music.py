@@ -159,6 +159,84 @@ def get_song_play_info(hash_value):
     except Exception as e:
         return jsonify({'code': 500, 'msg': f'处理数据失败: {str(e)}'}), 500
 
+
+@music.route('/song/lyrics/<hash_value>', methods=['GET'])
+@login_required
+def get_song_lyrics(hash_value):
+    kugou_lyrics_api_url = f'http://www.kugou.com/yy/index.php?r=play/getdata&hash={hash_value}'
+    
+    headers = {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Referer': 'https://www.kugou.com/'
+    }
+    
+    try:
+        response = requests.get(kugou_lyrics_api_url, headers=headers, timeout=10)
+        response.raise_for_status()
+        data = response.json()
+        
+        if data.get('status') != 1:
+            return jsonify({
+                'code': 404,
+                'msg': '暂无歌词',
+                'data': {
+                    'lyrics': '',
+                    'parsed_lyrics': []
+                }
+            })
+        
+        lyrics_data = data.get('data', {})
+        raw_lyrics = lyrics_data.get('lyrics', '')
+        
+        parsed_lyrics = []
+        if raw_lyrics:
+            import re
+            pattern = r'\[(\d{2}):(\d{2})\.(\d{2,3})\](.*?)(?=\[\d{2}:\d{2}\.|\Z)'
+            matches = re.findall(pattern, raw_lyrics, re.DOTALL)
+            
+            for match in matches:
+                minutes = int(match[0])
+                seconds = int(match[1])
+                milliseconds = int(match[2].ljust(3, '0'))
+                text = match[3].strip()
+                
+                if text:
+                    time_in_seconds = minutes * 60 + seconds + milliseconds / 1000
+                    parsed_lyrics.append({
+                        'time': time_in_seconds,
+                        'text': text.replace('\r\n', '').replace('\n', '')
+                    })
+            
+            parsed_lyrics.sort(key=lambda x: x['time'])
+        
+        return jsonify({
+            'code': 200,
+            'msg': 'success',
+            'data': {
+                'lyrics': raw_lyrics,
+                'parsed_lyrics': parsed_lyrics
+            }
+        })
+        
+    except requests.exceptions.RequestException as e:
+        return jsonify({
+            'code': 500,
+            'msg': f'请求歌词失败: {str(e)}',
+            'data': {
+                'lyrics': '',
+                'parsed_lyrics': []
+            }
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'msg': f'处理歌词数据失败: {str(e)}',
+            'data': {
+                'lyrics': '',
+                'parsed_lyrics': []
+            }
+        })
+
 @music.route('/api_type', methods=['GET'])
 @login_required
 def get_api_type():
