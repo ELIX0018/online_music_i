@@ -1,4 +1,5 @@
 import requests
+from datetime import datetime
 from flask import Blueprint, request, jsonify, session
 from flask_login import login_user, logout_user, login_required, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -41,13 +42,17 @@ def login():
     login_user(user, remember=True)
     session.permanent = True
     
+    server_time = datetime.now()
+    
     return jsonify({
         'code': 200,
         'msg': '登录成功',
         'data': {
             'id': user.id,
             'username': user.username,
-            'api_url': user.api_url
+            'api_url': user.api_url,
+            'server_time': server_time.isoformat(),
+            'server_hour': server_time.hour
         }
     })
 
@@ -60,18 +65,28 @@ def logout():
 @auth.route('/user', methods=['GET'])
 @login_required
 def get_user():
+    server_time = datetime.now()
     return jsonify({
         'code': 200,
         'data': {
             'id': current_user.id,
             'username': current_user.username,
-            'api_url': current_user.api_url
+            'api_url': current_user.api_url,
+            'server_time': server_time.isoformat(),
+            'server_hour': server_time.hour
         }
     })
 
+def detect_api_format(data):
+    if data.get('JS_CSS_DATE') is not None:
+        return 'kugou'
+    if data.get('code') == 200:
+        return 'standard'
+    return 'unknown'
+
 def validate_api_url(api_url):
     if not api_url or not api_url.strip():
-        return False, '请提供API地址'
+        return False, '请提供API地址', None
     
     api_url = api_url.strip()
     
@@ -80,28 +95,46 @@ def validate_api_url(api_url):
         response.raise_for_status()
         data = response.json()
         
-        if data.get('code') != 200:
-            return False, f"API返回错误: {data.get('msg', '未知错误')}"
+        api_format = detect_api_format(data)
         
-        songs = data.get('data', [])
-        if not isinstance(songs, list):
-            return False, 'API返回格式错误: data 应为数组'
+        if api_format == 'kugou':
+            songs = data.get('data', [])
+            if not isinstance(songs, list):
+                return False, 'API返回格式错误: data 应为数组', 'kugou'
+            
+            if len(songs) > 0:
+                first_song = songs[0]
+                if 'hash' not in first_song and 'filename' not in first_song:
+                    return False, 'API返回格式错误: 酷狗格式需要包含 hash 或 filename 字段', 'kugou'
+            
+            return True, '酷狗格式API验证成功', 'kugou'
         
-        if len(songs) > 0:
-            first_song = songs[0]
-            required_fields = ['id', 'song', 'sing', 'url']
-            for field in required_fields:
-                if field not in first_song:
-                    return False, f"API返回格式错误: 缺少必填字段 '{field}'"
+        elif api_format == 'standard':
+            if data.get('code') != 200:
+                return False, f"API返回错误: {data.get('msg', '未知错误')}", 'standard'
+            
+            songs = data.get('data', [])
+            if not isinstance(songs, list):
+                return False, 'API返回格式错误: data 应为数组', 'standard'
+            
+            if len(songs) > 0:
+                first_song = songs[0]
+                required_fields = ['id', 'song', 'sing', 'url']
+                for field in required_fields:
+                    if field not in first_song:
+                        return False, f"API返回格式错误: 缺少必填字段 '{field}'", 'standard'
+            
+            return True, '标准格式API验证成功', 'standard'
         
-        return True, 'API验证成功'
+        else:
+            return False, '无法识别的API格式', 'unknown'
         
     except requests.exceptions.RequestException as e:
-        return False, f"请求API失败: {str(e)}"
+        return False, f"请求API失败: {str(e)}", None
     except ValueError as e:
-        return False, f"API返回非JSON格式: {str(e)}"
+        return False, f"API返回非JSON格式: {str(e)}", None
     except Exception as e:
-        return False, f"验证API时发生错误: {str(e)}"
+        return False, f"验证API时发生错误: {str(e)}", None
 
 @auth.route('/api_url', methods=['PUT'])
 @login_required
@@ -114,7 +147,7 @@ def update_api_url():
     api_url = data.get('api_url', '').strip()
     
     if api_url:
-        is_valid, message = validate_api_url(api_url)
+        is_valid, message, api_type = validate_api_url(api_url)
         if not is_valid:
             return jsonify({'code': 400, 'msg': message}), 400
     
@@ -133,9 +166,29 @@ def test_api():
     
     api_url = data.get('api_url', '').strip()
     
-    is_valid, message = validate_api_url(api_url)
+    is_valid, message, api_type = validate_api_url(api_url)
     
     if is_valid:
-        return jsonify({'code': 200, 'msg': message, 'success': True})
+        return jsonify({
+            'code': 200, 
+            'msg': message, 
+            'success': True,
+            'api_type': api_type,
+            'description': get_api_type_description(api_type)
+        })
     else:
-        return jsonify({'code': 400, 'msg': message, 'success': False})
+        return jsonify({
+            'code': 400, 
+            'msg': message, 
+            'success': False,
+            'api_type': api_type
+        })
+
+def get_api_type_description(api_type):
+    descriptions = {
+        'standard': '标准格式API - 直接包含播放链接',
+        'kugou': '酷狗格式API - 需要通过hash获取播放链接',
+        'unknown': '未知格式API',
+        None: '无法检测格式'
+    }
+    return descriptions.get(api_type, '未知格式')
