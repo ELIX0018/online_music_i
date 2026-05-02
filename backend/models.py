@@ -1,0 +1,22 @@
+from datetime import datetime
+from flask_login import UserMixin
+from extensions import db
+
+class User(UserMixin, db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(64), index=True, unique=True, nullable=False)
+    password_hash = db.Column(db.String(256), nullable=False)
+    api_url = db.Column(db.String(512))
+    favorites = db.relationship('Favorite', backref='user', lazy='dynamic')
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+class Favorite(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    song_id = db.Column(db.Integer, nullable=False)
+    song_name = db.Column(db.String(256), nullable=False)
+    song_alias = db.Column(db.String(256))
+    song_sing = db.Column(db.String(256))
+    song_pic = db.Column(db.String(512))
+    song_url = db.Column(db.String(512))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)

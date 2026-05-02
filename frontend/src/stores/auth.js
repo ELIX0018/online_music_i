@@ -1,0 +1,89 @@
+import { defineStore } from 'pinia'
+import { ref, computed } from 'vue'
+import api from '../api'
+
+export const useAuthStore = defineStore('auth', () => {
+  const user = ref(null)
+  const isChecked = ref(false)
+
+  const isLoggedIn = computed(() => user.value !== null)
+
+  async function checkAuth() {
+    try {
+      const response = await api.get('/user')
+      if (response.data.code === 200) {
+        user.value = response.data.data
+      } else {
+        user.value = null
+      }
+    } catch {
+      user.value = null
+    }
+    isChecked.value = true
+  }
+
+  async function login(username, password) {
+    const response = await api.post('/login', { username, password })
+    if (response.data.code === 200) {
+      user.value = response.data.data
+      return { success: true }
+    } else {
+      return { success: false, message: response.data.msg }
+    }
+  }
+
+  async function register(username, password) {
+    const response = await api.post('/register', { username, password })
+    if (response.data.code === 200) {
+      return { success: true }
+    } else {
+      return { success: false, message: response.data.msg }
+    }
+  }
+
+  async function logout() {
+    try {
+      await api.post('/logout')
+    } catch {}
+    user.value = null
+  }
+
+  async function testApiUrl(apiUrl) {
+    try {
+      const response = await api.post('/test_api', { api_url: apiUrl })
+      return { 
+        success: response.data.success, 
+        message: response.data.msg 
+      }
+    } catch (e) {
+      return { 
+        success: false, 
+        message: e.response?.data?.msg || '网络错误，请稍后重试' 
+      }
+    }
+  }
+
+  async function updateApiUrl(apiUrl) {
+    const response = await api.put('/api_url', { api_url: apiUrl })
+    if (response.data.code === 200) {
+      if (user.value) {
+        user.value.api_url = apiUrl
+      }
+      return { success: true }
+    } else {
+      return { success: false, message: response.data.msg }
+    }
+  }
+
+  return {
+    user,
+    isChecked,
+    isLoggedIn,
+    checkAuth,
+    login,
+    register,
+    logout,
+    testApiUrl,
+    updateApiUrl
+  }
+})
